@@ -23,6 +23,8 @@ interface Props {
   strays?: boolean;
   /** Freeze on this plate (0..10) instead of galloping. */
   still?: number;
+  /** Drive the gait from outside: `speed` in plates/second, `phase` is advanced here and can be read back. */
+  gait?: { speed: number; phase: number };
 }
 
 const DIGITS = "0123456789";
@@ -58,6 +60,7 @@ export default function DigitHorse({
   body = 0.22,
   strays = true,
   still,
+  gait,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -251,7 +254,14 @@ export default function DigitHorse({
       if (!running) return;
       const dt = lastT ? Math.min(0.05, (t - lastT) / 1000) : 0;
       lastT = t;
-      if (!frozen) plate = GALLOP[Math.floor((t / 1000) * fps) % GALLOP.length];
+      if (!frozen) {
+        if (gait) {
+          gait.phase += dt * gait.speed;
+          plate = GALLOP[Math.floor(gait.phase) % GALLOP.length];
+        } else {
+          plate = GALLOP[Math.floor((t / 1000) * fps) % GALLOP.length];
+        }
+      }
       for (const s of pool) {
         s.life += dt;
         s.x += s.vx * dt;
@@ -304,7 +314,7 @@ export default function DigitHorse({
       ro?.disconnect();
       io?.disconnect();
     };
-  }, [fps, ink, body, strays, still]);
+  }, [fps, ink, body, strays, still, gait]);
 
   return <canvas ref={ref} className={className} aria-hidden="true" />;
 }
