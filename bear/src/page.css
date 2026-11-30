@@ -8,5 +8,4 @@ html,body{margin:0;height:100%;overflow:hidden;background:#07102a;color:var(--cr
 .wordmark:hover{opacity:1}
 .wordmark:focus-visible{outline:2px solid var(--cream);outline-offset:6px;border-radius:2px}
 .tagline{position:fixed;z-index:5;left:max(22px,env(safe-area-inset-left,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));margin:0;max-width:calc(100vw - 44px);font:400 12px/1.4 var(--mono);letter-spacing:.03em;color:rgba(236,230,218,.62);text-shadow:0 1px 8px rgba(4,8,22,.9);pointer-events:none}
-.js-off{position:fixed;inset:0;background:#07102a url(assets/scene.webp) 78% 70%/cover no-repeat}
 @media (max-width:480px){.wordmark{font-size:20px}.tagline{font-size:11px}}

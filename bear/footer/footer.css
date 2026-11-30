@@ -8,17 +8,15 @@
 .bs-plate{background-image:var(--bs-plate)}
 .bs-breath,.bs-nod,.bs-flag,.bs-rod,.bs-fringe,.bs-pom{will-change:transform}
 /* aurora: blurred, hue-shifted, masked duplicates that drift and crossfade; no hard seams */
-.bs-aur{height:520px;mix-blend-mode:screen;opacity:.2;will-change:transform,opacity;
-  -webkit-mask-image:linear-gradient(#000 0,#000 40%,transparent 80%),radial-gradient(circle at 1290px 500px,transparent 170px,#000 300px);-webkit-mask-composite:source-in;
-  mask-image:linear-gradient(#000 0,#000 40%,transparent 80%),radial-gradient(circle at 1290px 500px,transparent 170px,#000 300px);mask-composite:intersect}
-.bs-aur-a{filter:blur(7px) saturate(1.7) brightness(1.5)}
-.bs-aur-b{filter:blur(11px) hue-rotate(-38deg) saturate(1.8) brightness(1.6)}
-.bs-aurc{position:absolute;left:0;top:0;width:1672px;height:560px;image-rendering:pixelated;mix-blend-mode:screen;opacity:.4;pointer-events:none;
+.bs-aur{height:520px;background-size:100% 100%;will-change:transform,opacity;opacity:.5}
+.bs-aur-a{background-image:var(--bs-aura)}
+.bs-aur-b{background-image:var(--bs-aurb)}
+.bs-aurc{position:absolute;left:0;top:0;width:1672px;height:560px;image-rendering:pixelated;opacity:.34;pointer-events:none;
   -webkit-mask-image:linear-gradient(#000 0,#000 55%,transparent 100%);mask-image:linear-gradient(#000 0,#000 55%,transparent 100%)}
 .bs-ripple{position:absolute;left:0;top:746px;width:1672px;height:195px;pointer-events:none}
 .bs-glow{position:absolute;left:890px;top:762px;width:235px;height:90px;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity;
   background:radial-gradient(ellipse at 50% 52%,rgba(255,222,150,.85) 0,rgba(255,178,80,.38) 26%,rgba(255,150,50,.1) 52%,rgba(255,150,50,0) 70%)}
-.bs-glint{position:absolute;display:block;height:2px;opacity:.3;pointer-events:none;mix-blend-mode:screen;will-change:transform,opacity;
+.bs-glint{position:absolute;display:block;height:2px;opacity:.3;pointer-events:none;will-change:transform,opacity;
   background:linear-gradient(90deg,transparent,rgba(255,226,160,.95) 50%,transparent)}
 .bs-line{position:absolute;left:0;top:0;width:1672px;height:941px;pointer-events:none;overflow:visible}
 .bs-fx{position:absolute;left:0;top:0;pointer-events:none}
@@ -35,9 +33,11 @@
    Tweak with CSS variables on .bear-footer:
    --bear-bg (page background the strip fades into), --bear-h (strip height), --bear-fg (text) */
 :root{--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-.bear-footer{--bear-bg:#0b0a09;--bear-h:420px;--bear-fg:#ece6da;--bs-bg:var(--bear-bg);background:var(--bear-bg);color:var(--bear-fg);position:relative}
-.bear-footer__strip{position:relative;width:100%;height:var(--bear-h);--bs-cap-bottom:20%;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%)}
+.bear-footer{--bear-bg:#0b0a09;--bear-h:clamp(330px,29.3vw,440px);--bear-fg:#ece6da;--bs-bg:var(--bear-bg);background:var(--bear-bg);color:var(--bear-fg);position:relative}
+.bear-footer__strip{position:relative;width:100%;height:var(--bear-h);max-width:1500px;margin:0 auto;--bs-cap-bottom:7%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);mask-composite:intersect}
+@media (min-width:1500px){.bear-footer__strip{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent)}}
 .bear-footer__strip.bs{background:transparent}
 .bear-footer__row{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:baseline;max-width:1120px;margin:0 auto;padding:6px 24px 34px;font:400 12px/1.5 var(--mono);letter-spacing:.03em;color:rgba(236,230,218,.55)}
 .bear-footer__row nav{display:flex;flex-wrap:wrap;gap:6px 22px}

@@ -2,9 +2,11 @@
    Tweak with CSS variables on .bear-footer:
    --bear-bg (page background the strip fades into), --bear-h (strip height), --bear-fg (text) */
 :root{--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
-.bear-footer{--bear-bg:#0b0a09;--bear-h:420px;--bear-fg:#ece6da;--bs-bg:var(--bear-bg);background:var(--bear-bg);color:var(--bear-fg);position:relative}
-.bear-footer__strip{position:relative;width:100%;height:var(--bear-h);--bs-cap-bottom:20%;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%)}
+.bear-footer{--bear-bg:#0b0a09;--bear-h:clamp(330px,29.3vw,440px);--bear-fg:#ece6da;--bs-bg:var(--bear-bg);background:var(--bear-bg);color:var(--bear-fg);position:relative}
+.bear-footer__strip{position:relative;width:100%;height:var(--bear-h);max-width:1500px;margin:0 auto;--bs-cap-bottom:7%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);mask-composite:intersect}
+@media (min-width:1500px){.bear-footer__strip{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent)}}
 .bear-footer__strip.bs{background:transparent}
 .bear-footer__row{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:baseline;max-width:1120px;margin:0 auto;padding:6px 24px 34px;font:400 12px/1.5 var(--mono);letter-spacing:.03em;color:rgba(236,230,218,.55)}
 .bear-footer__row nav{display:flex;flex-wrap:wrap;gap:6px 22px}

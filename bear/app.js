@@ -13,10 +13,10 @@ var SEAT = { x: 1280, y: 747 };        // breathing pivot
 var NECK = { x: 1275, y: 615 };        // head nod pivot
 var POM = { x: 1298, y: 458 };
 var FRINGE = { x: 1352, y: 664 };
-var FLAG = { x: 899, y: 664 };
+var FLAG = { x: 899, y: 652 };
 var STEAM = { x: 1417, y: 699 };
 var AUR_CELL = 4, AUR_W = 418, AUR_H = 140; // dither canvas: 418x140 cells = 1672x560 image px
-var FOOTER_TOP = 400;                       // footer shows the image from about here down
+var FOOTER_TOP = 380;                       // footer window starts here (pom-pom just inside), as long as the hole stays in view
 var BITE_LEN = 5.8;
 
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -45,6 +45,9 @@ function mountBearScene(host, opts) {
   if (footer) host.classList.add('bs--footer');
   host.style.setProperty('--bs-img', 'url("' + srcScene + '")');
   host.style.setProperty('--bs-plate', 'url("' + srcPlate + '")');
+  var dir = srcScene.replace(/[^\/]*$/, '');
+  host.style.setProperty('--bs-aura', 'url("' + (opts.auroraA || dir + 'aurora-a.webp') + '")');
+  host.style.setProperty('--bs-aurb', 'url("' + (opts.auroraB || dir + 'aurora-b.webp') + '")');
   host.setAttribute('role', 'img');
   host.setAttribute('aria-label', opts.label || 'A chubby bear in a knitted beanie ice fishing at night on a frozen lake, northern lights overhead. A small orange flag waits beside the hole.');
 
@@ -138,7 +141,7 @@ function mountBearScene(host, opts) {
     s = Math.max(W / IW, Hh / (IH - cropTop));
     var vw = W / s, vh = Hh / s;
     var left = clamp(fxo - vw / 2, 0, IW - vw);
-    var top = footer ? IH - vh : clamp(fyo - vh / 2, 0, IH - vh);
+    var top = footer ? clamp(Math.min(FOOTER_TOP, 880 - vh), 0, IH - vh) : clamp(fyo - vh / 2, 0, IH - vh);
     tx = -left * s; ty = -top * s;
     stage.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + s + ')';
     stage.style.setProperty('--bs-s', s);
@@ -201,7 +204,7 @@ function mountBearScene(host, opts) {
   function taut(tb) { if (tb < 0) return 0; if (tb < 0.08) return easeOut(tb / 0.08); if (tb < 3.4) return 1; if (tb < 5.0) return 1 - easeIO((tb - 3.4) / 1.6); return 0; }
   function flagBite(tb) {
     var u = tb - 0.06; if (u < 0) return 0;
-    var up = -66 * (1 - Math.exp(-7 * u) * Math.cos(19 * u));
+    var up = -64 * (1 - Math.exp(-7 * u) * Math.cos(19 * u));
     if (tb < 3.7) return up;
     var v = easeIO((tb - 3.7) / 1.5);
     return up * (1 - v) + (v > 0 ? 3.5 * Math.sin(v * Math.PI) * (1 - v) : 0);
@@ -271,9 +274,9 @@ function mountBearScene(host, opts) {
       glints[i].style.transform = 'translate3d(' + ((a - 0.5) * 5).toFixed(2) + 'px,0,0) scaleX(' + (0.75 + 0.5 * a + flare * 0.3).toFixed(3) + ')';
     }
     // soft aurora breathing
-    aurSoftA.style.opacity = (0.2 + 0.16 * Math.sin(tt * 0.21)).toFixed(3);
+    aurSoftA.style.opacity = (0.42 + 0.3 * Math.sin(tt * 0.21)).toFixed(3);
     aurSoftA.style.transform = 'translate3d(' + (Math.sin(tt * 0.1) * 14).toFixed(2) + 'px,0,0)';
-    aurSoftB.style.opacity = (0.2 + 0.16 * Math.sin(tt * 0.21 + 3.14)).toFixed(3);
+    aurSoftB.style.opacity = (0.38 + 0.3 * Math.sin(tt * 0.21 + 3.14)).toFixed(3);
     aurSoftB.style.transform = 'translate3d(' + (Math.cos(tt * 0.08) * -16).toFixed(2) + 'px,' + (Math.sin(tt * 0.13) * 3).toFixed(2) + 'px,0)';
   }
 
@@ -315,7 +318,7 @@ function mountBearScene(host, opts) {
       var rr = (o.r * 1.2 + 0.7 * tw) * s;
       c.fillStyle = 'rgba(205,222,255,' + (a * 0.5).toFixed(3) + ')';
       c.beginPath(); c.arc(sx, sy, rr * 1.35, 0, 6.2832); c.fill();
-      if (o.r > 1.7 && tw > 0.55) {
+      if (o.r > 2.1 && tw > 0.55) {
         var l = rr * (1.6 + 2.4 * tw), al = (tw - 0.55) * 1.3;
         c.strokeStyle = 'rgba(230,240,255,' + al.toFixed(3) + ')'; c.lineWidth = Math.max(0.6, s * 0.7);
         c.beginPath(); c.moveTo(sx - l, sy); c.lineTo(sx + l, sy); c.moveTo(sx, sy - l); c.lineTo(sx, sy + l); c.stroke();
@@ -396,11 +399,11 @@ function mountBearScene(host, opts) {
     nodState.t0 = -99;
     pose(0.0, bit ? 3.0 : null);
     nodNext = save;
-    if (bit) { flag.style.transform = 'rotate(-66deg)'; }
+    if (bit) { flag.style.transform = 'rotate(-64deg)'; }
     else { flag.style.transform = ''; }
     breath.style.transform = 'none'; pom.style.transform = ''; fringe.style.transform = '';
     glow.style.opacity = bit ? 1 : 0.85; glow.style.transform = '';
-    aurSoftA.style.opacity = 0.22; aurSoftB.style.opacity = 0.22;
+    aurSoftA.style.opacity = 0.5; aurSoftB.style.opacity = 0.4;
     drawAurora(2); drawRipples(null);
     for (var i = 0; i < glints.length; i++) { glints[i].style.transform = ''; glints[i].style.opacity = 0.3; }
   }
@@ -477,6 +480,6 @@ function mountBearScene(host, opts) {
 }
 var host = document.getElementById('scene');
 if (host) {
-  mountBearScene(host, { src: 'assets/scene.webp', plate: 'assets/plate.webp', mode: 'full' });
+  host.bear = mountBearScene(host, { src: 'assets/scene.webp', plate: 'assets/plate.webp', mode: 'full' });
 }
 })();
