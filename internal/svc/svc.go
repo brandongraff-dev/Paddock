@@ -1,0 +1,281 @@
+// Package svc installs and removes Paddock's background service on each OS.
+//
+//	Linux    a systemd unit in /etc/systemd/system (needs root)
+//	macOS    a launchd daemon in /Library/LaunchDaemons (needs root for eslogger)
+//	Windows  a scheduled task "Paddock", run at logon with highest rights
+//
+// Everything is expressed as a Plan (files to write, commands to run) so the
+// --dry-run output and the tests do not need the real OS.
+package svc
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+)
+
+// Spec says what to install.
+type Spec struct {
+	Exe      string // absolute path to the paddock binary
+	Home     string // PADDOCK_HOME to hand the daemon ("" = its default)
+	UserHome string // PADDOCK_USERHOME
+	DryRun   bool
+	Out      io.Writer // dry-run and progress output
+}
+
+// Step is one thing the installer does.
+type Step struct {
+	Desc    string
+	Cmd     []string // command to run, or
+	File    string   // file to write
+	Content string
+	Mode    os.FileMode
+	Remove  string // file to remove
+	// Optional steps may fail without failing the install.
+	Optional bool
+}
+
+// ErrNoManager means this machine has no service manager we can use
+// (for instance a container without systemd). Callers fall back to a
+// detached daemon.
+var ErrNoManager = errors.New("no supported service manager found")
+
+const (
+	UnitPath  = "/etc/systemd/system/paddock.service"
+	PlistPath = "/Library/LaunchDaemons/dev.openpaddock.paddock.plist"
+	PlistName = "dev.openpaddock.paddock"
+	TaskName  = "Paddock"
+)
+
+// ---- rendering (pure, testable anywhere) ----
+
+func quoteSystemd(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+}
+
+// RenderUnit renders the systemd unit.
+func RenderUnit(s Spec) string {
+	var b strings.Builder
+	b.WriteString("[Unit]\nDescription=Paddock: decoy credentials that name the thief\nAfter=network.target\n\n[Service]\n")
+	b.WriteString("ExecStart=" + quoteSystemd(s.Exe) + " daemon\n")
+	if s.Home != "" {
+		b.WriteString("Environment=" + quoteSystemd("PADDOCK_HOME="+s.Home) + "\n")
+	}
+	if s.UserHome != "" {
+		b.WriteString("Environment=" + quoteSystemd("PADDOCK_USERHOME="+s.UserHome) + "\n")
+	}
+	b.WriteString("Restart=on-failure\nRestartSec=3\nNoNewPrivileges=yes\n\n[Install]\nWantedBy=multi-user.target\n")
+	return b.String()
+}
+
+func xmlEsc(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(s)
+}
+
+// RenderPlist renders the launchd daemon plist.
+func RenderPlist(s Spec, logPath string) string {
+	var b strings.Builder
+	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>` + PlistName + `</string>
+  <key>ProgramArguments</key>
+  <array><string>` + xmlEsc(s.Exe) + `</string><string>daemon</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>` + xmlEsc(logPath) + `</string>
+  <key>StandardOutPath</key><string>` + xmlEsc(logPath) + `</string>
+`)
+	if s.Home != "" || s.UserHome != "" {
+		b.WriteString("  <key>EnvironmentVariables</key>\n  <dict>\n")
+		if s.Home != "" {
+			b.WriteString("    <key>PADDOCK_HOME</key><string>" + xmlEsc(s.Home) + "</string>\n")
+		}
+		if s.UserHome != "" {
+			b.WriteString("    <key>PADDOCK_USERHOME</key><string>" + xmlEsc(s.UserHome) + "</string>\n")
+		}
+		b.WriteString("  </dict>\n")
+	}
+	b.WriteString("</dict>\n</plist>\n")
+	return b.String()
+}
+
+// winTaskCommand is the /TR value: the daemon command line.
+func winTaskCommand(s Spec) string {
+	c := `"` + s.Exe + `"`
+	if s.Home != "" {
+		c += ` --paddock-home "` + s.Home + `"`
+	}
+	if s.UserHome != "" {
+		c += ` --paddock-userhome "` + s.UserHome + `"`
+	}
+	return c + " daemon"
+}
+
+// PlanInstall returns the install steps for goos.
+func PlanInstall(goos string, s Spec) ([]Step, error) {
+	switch goos {
+	case "linux":
+		return []Step{
+			{Desc: "write the systemd unit", File: UnitPath, Content: RenderUnit(s), Mode: 0o644},
+			{Desc: "reload systemd", Cmd: []string{"systemctl", "daemon-reload"}},
+			{Desc: "start Paddock now and at every boot", Cmd: []string{"systemctl", "enable", "--now", "paddock.service"}},
+		}, nil
+	case "darwin":
+		logp := filepath.Join(orDefault(s.Home, "/var/log"), "daemon.log")
+		return []Step{
+			{Desc: "write the launchd daemon", File: PlistPath, Content: RenderPlist(s, logp), Mode: 0o644},
+			{Desc: "load it", Cmd: []string{"launchctl", "bootstrap", "system", PlistPath}},
+			{Desc: "make sure it is running", Cmd: []string{"launchctl", "kickstart", "-k", "system/" + PlistName}, Optional: true},
+		}, nil
+	case "windows":
+		return []Step{
+			{Desc: "create the logon task (highest rights)", Cmd: []string{"schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "HIGHEST", "/TN", TaskName, "/TR", winTaskCommand(s)}},
+			{Desc: "start it now", Cmd: []string{"schtasks", "/Run", "/TN", TaskName}},
+		}, nil
+	}
+	return nil, ErrNoManager
+}
+
+// PlanUninstall is the symmetric removal.
+func PlanUninstall(goos string, s Spec) ([]Step, error) {
+	switch goos {
+	case "linux":
+		return []Step{
+			{Desc: "stop and disable the service", Cmd: []string{"systemctl", "disable", "--now", "paddock.service"}, Optional: true},
+			{Desc: "remove the systemd unit", Remove: UnitPath},
+			{Desc: "reload systemd", Cmd: []string{"systemctl", "daemon-reload"}, Optional: true},
+		}, nil
+	case "darwin":
+		return []Step{
+			{Desc: "unload the launchd daemon", Cmd: []string{"launchctl", "bootout", "system/" + PlistName}, Optional: true},
+			{Desc: "remove the launchd plist", Remove: PlistPath},
+		}, nil
+	case "windows":
+		return []Step{
+			{Desc: "stop the task", Cmd: []string{"schtasks", "/End", "/TN", TaskName}, Optional: true},
+			{Desc: "delete the logon task", Cmd: []string{"schtasks", "/Delete", "/F", "/TN", TaskName}, Optional: true},
+		}, nil
+	}
+	return nil, ErrNoManager
+}
+
+func orDefault(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// ---- execution ----
+
+func describe(w io.Writer, st Step) {
+	switch {
+	case st.File != "":
+		fmt.Fprintf(w, "  - %s: write %s\n", st.Desc, st.File)
+		for _, l := range strings.Split(strings.TrimRight(st.Content, "\n"), "\n") {
+			fmt.Fprintf(w, "      | %s\n", l)
+		}
+	case st.Remove != "":
+		fmt.Fprintf(w, "  - %s: remove %s\n", st.Desc, st.Remove)
+	default:
+		fmt.Fprintf(w, "  - %s: %s\n", st.Desc, strings.Join(st.Cmd, " "))
+	}
+}
+
+func run(steps []Step, s Spec) error {
+	w := s.Out
+	if w == nil {
+		w = io.Discard
+	}
+	if s.DryRun {
+		fmt.Fprintln(w, "dry run, nothing will be changed:")
+	}
+	for _, st := range steps {
+		if s.DryRun {
+			describe(w, st)
+			continue
+		}
+		var err error
+		switch {
+		case st.File != "":
+			err = os.WriteFile(st.File, []byte(st.Content), st.Mode)
+		case st.Remove != "":
+			if err = os.Remove(st.Remove); errors.Is(err, os.ErrNotExist) {
+				err = nil
+			}
+		default:
+			var out []byte
+			out, err = exec.Command(st.Cmd[0], st.Cmd[1:]...).CombinedOutput()
+			if err != nil {
+				err = fmt.Errorf("%s: %w (%s)", strings.Join(st.Cmd, " "), err, strings.TrimSpace(string(out)))
+			}
+		}
+		if err != nil && !st.Optional {
+			return fmt.Errorf("%s: %w", st.Desc, err)
+		}
+	}
+	return nil
+}
+
+func usable() bool {
+	switch runtime.GOOS {
+	case "linux":
+		if _, err := exec.LookPath("systemctl"); err != nil {
+			return false
+		}
+		st, err := os.Stat("/run/systemd/system")
+		return err == nil && st.IsDir()
+	case "darwin", "windows":
+		return true
+	}
+	return false
+}
+
+// Install registers and starts the service. With DryRun it only prints the plan.
+func Install(s Spec) error {
+	goos := runtime.GOOS
+	if !s.DryRun && !usable() {
+		return ErrNoManager
+	}
+	steps, err := PlanInstall(goos, s)
+	if err != nil {
+		return err
+	}
+	return run(steps, s)
+}
+
+// Uninstall stops and removes the service registration. It is safe to call
+// when nothing is installed.
+func Uninstall(s Spec) error {
+	goos := runtime.GOOS
+	if !s.DryRun && !usable() {
+		return nil
+	}
+	steps, err := PlanUninstall(goos, s)
+	if err != nil {
+		return err
+	}
+	return run(steps, s)
+}
+
+// Installed reports whether a Paddock service registration exists.
+func Installed() bool {
+	switch runtime.GOOS {
+	case "linux":
+		_, err := os.Stat(UnitPath)
+		return err == nil
+	case "darwin":
+		_, err := os.Stat(PlistPath)
+		return err == nil
+	case "windows":
+		return exec.Command("schtasks", "/Query", "/TN", TaskName).Run() == nil
+	}
+	return false
+}

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://openpaddock.dev/sitemap.xml

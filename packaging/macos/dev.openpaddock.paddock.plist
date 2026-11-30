@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Install to ~/Library/LaunchAgents/, then: launchctl load -w ~/Library/LaunchAgents/dev.openpaddock.paddock.plist -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>dev.openpaddock.paddock</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/bin/paddock</string>
+    <string>daemon</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/paddock.log</string>
+  <key>StandardErrorPath</key><string>/tmp/paddock.log</string>
+</dict>
+</plist>

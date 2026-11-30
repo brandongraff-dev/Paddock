@@ -1,0 +1,74 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - name: build archives
+        run: make archives VERSION=${GITHUB_REF_NAME#v}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/paddock_*_windows_amd64.exe
+  installer:
+    needs: binaries
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+      - name: install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: build installer
+        shell: pwsh
+        run: |
+          $v = "${{ github.ref_name }}".TrimStart("v")
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\dist\paddock_${v}_windows_amd64.exe" packaging\windows\paddock.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/Paddock-Setup-*.exe
+  publish:
+    needs: [binaries, installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: checksums and package manifests
+        run: |
+          cd dist
+          sha256sum paddock_*.zip paddock_*.tar.gz Paddock-Setup-*.exe > sha256sums.txt
+          cat sha256sums.txt
+          cd ..
+          # Fill the templates (sha placeholders) so maintainers can copy them to the tap/winget/scoop repos.
+          bash scripts/render-manifests.sh "${GITHUB_REF_NAME#v}" dist/sha256sums.txt dist/manifests
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/*.zip
+            dist/*.tar.gz
+            dist/Paddock-Setup-*.exe
+            dist/sha256sums.txt
+            dist/manifests/**

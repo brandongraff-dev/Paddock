@@ -1,0 +1,15 @@
+# winget locale manifest (template)
+PackageIdentifier: BrandonGraff.Paddock
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: Paddock contributors
+PackageName: Paddock
+PackageUrl: https://openpaddock.dev
+License: MIT
+ShortDescription: Plant fake credentials on your machine and catch whatever steals them.
+Tags:
+  - security
+  - honeypot
+  - canary
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

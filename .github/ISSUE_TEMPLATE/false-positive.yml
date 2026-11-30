@@ -1,0 +1,39 @@
+name: False positive
+description: Paddock accused a process that did nothing wrong
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks, these matter most. A decoy is a file no legitimate tool should open, so a false positive usually means a tool we did not expect (backup, indexer, antivirus, IDE).
+  - type: input
+    id: process
+    attributes:
+      label: Process named on the card
+      placeholder: e.g. SearchIndexer.exe
+    validations:
+      required: true
+  - type: input
+    id: decoy
+    attributes:
+      label: Which decoy was read? (file name only, no home path)
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: What was running at the time?
+      description: Backup, sync, AV scan, IDE indexing, a script you ran...
+  - type: input
+    id: version
+    attributes:
+      label: Paddock version and OS
+    validations:
+      required: true
+  - type: checkboxes
+    id: redact
+    attributes:
+      label: Privacy
+      options:
+        - label: I removed my username, home path and hostname from anything pasted here
+          required: true

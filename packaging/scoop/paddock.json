@@ -1,0 +1,33 @@
+{
+  "version": "@VERSION@",
+  "description": "Plant fake credentials on your machine and catch whatever steals them.",
+  "homepage": "https://openpaddock.dev",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/brandongraff-dev/Paddock/releases/download/v@VERSION@/paddock_@VERSION@_windows_amd64.zip",
+      "hash": "@SHA_WINDOWS_AMD64@",
+      "extract_dir": "paddock_@VERSION@_windows_amd64"
+    },
+    "arm64": {
+      "url": "https://github.com/brandongraff-dev/Paddock/releases/download/v@VERSION@/paddock_@VERSION@_windows_arm64.zip",
+      "hash": "@SHA_WINDOWS_ARM64@",
+      "extract_dir": "paddock_@VERSION@_windows_arm64"
+    }
+  },
+  "bin": "paddock.exe",
+  "pre_uninstall": "& \"$dir\\paddock.exe\" disarm",
+  "checkver": "github",
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/brandongraff-dev/Paddock/releases/download/v$version/paddock_$version_windows_amd64.zip",
+        "extract_dir": "paddock_$version_windows_amd64"
+      },
+      "arm64": {
+        "url": "https://github.com/brandongraff-dev/Paddock/releases/download/v$version/paddock_$version_windows_arm64.zip",
+        "extract_dir": "paddock_$version_windows_arm64"
+      }
+    }
+  }
+}

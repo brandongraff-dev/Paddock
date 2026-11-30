@@ -1,0 +1,15 @@
+# winget installer manifest (template)
+PackageIdentifier: BrandonGraff.Paddock
+PackageVersion: "@VERSION@"
+InstallerType: inno
+Scope: machine
+InstallerSwitches:
+  Silent: /VERYSILENT /SUPPRESSMSGBOXES
+  SilentWithProgress: /SILENT /SUPPRESSMSGBOXES
+ReleaseDate: "@DATE@"
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/brandongraff-dev/Paddock/releases/download/v@VERSION@/Paddock-Setup-@VERSION@.exe
+    InstallerSha256: "@SHA_SETUP@"
+ManifestType: installer
+ManifestVersion: 1.6.0

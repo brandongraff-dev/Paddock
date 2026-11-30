@@ -1,0 +1,14 @@
+name: Feature request
+description: Suggest a new decoy, a nicer card, a better trick
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it be useful?

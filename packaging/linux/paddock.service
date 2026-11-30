@@ -1,0 +1,21 @@
+# Install to /etc/systemd/system/paddock.service, then:
+#   systemctl enable --now paddock
+# Runs as root: fanotify needs CAP_SYS_ADMIN to watch file reads.
+[Unit]
+Description=Paddock decoy credential watcher
+Documentation=https://openpaddock.dev
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/paddock daemon
+Restart=on-failure
+RestartSec=5
+CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
+AmbientCapabilities=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/root/.paddock
+
+[Install]
+WantedBy=multi-user.target
