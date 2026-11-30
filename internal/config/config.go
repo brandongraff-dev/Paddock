@@ -13,16 +13,16 @@ import (
 
 // Config is ~/.paddock/config.json.
 type Config struct {
-	Ignore        []string  `json:"ignore"`          // process names to ignore (user "allow" list)
-	WebhookURL    string    `json:"webhook_url"`     // Slack/Discord webhook, optional
-	LearningUntil time.Time `json:"learning_until"`  // reads before this are logged quietly
-	ListenAddr    string    `json:"listen_addr"`     // dashboard, default 127.0.0.1:7878
-	Token         string    `json:"token"`           // per-install dashboard token
-	Redact        bool      `json:"redact"`          // redact cards (default true)
-	FakeWorld     bool      `json:"fake_world"`      // v2 on/off
-	LLMProvider   string    `json:"llm_provider"`    // "", "anthropic"
-	LLMKeyEnv     string    `json:"llm_key_env"`     // env var that holds the user's API key
-	Quiet         bool      `json:"quiet"`           // no desktop notifications
+	Ignore        []string  `json:"ignore"`         // process names to ignore (user "allow" list)
+	WebhookURL    string    `json:"webhook_url"`    // Slack/Discord webhook, optional
+	LearningUntil time.Time `json:"learning_until"` // reads before this are logged quietly
+	ListenAddr    string    `json:"listen_addr"`    // dashboard, default 127.0.0.1:7878
+	Token         string    `json:"token"`          // per-install dashboard token
+	Redact        bool      `json:"redact"`         // redact cards (default true)
+	FakeWorld     bool      `json:"fake_world"`     // v2 on/off
+	LLMProvider   string    `json:"llm_provider"`   // "", "anthropic"
+	LLMKeyEnv     string    `json:"llm_key_env"`    // env var that holds the user's API key
+	Quiet         bool      `json:"quiet"`          // no desktop notifications
 }
 
 // Home returns the Paddock state directory: $PADDOCK_HOME or ~/.paddock.
@@ -84,3 +84,10 @@ func (c Config) Save() error {
 	b, _ := json.MarshalIndent(c, "", "  ")
 	return os.WriteFile(path(), b, 0o600)
 }
+
+// Default fake-world (v2) addresses. Chosen to avoid clashing with real services.
+const (
+	DefaultSSHAddr  = "127.0.0.1:2222"
+	DefaultHTTPAddr = "127.0.0.1:4566" // LocalStack's well-known port, so cloud CLIs "just work"
+	DefaultDBAddr   = "127.0.0.1:15432"
+)

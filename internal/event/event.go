@@ -69,8 +69,8 @@ type Catch struct {
 	DecoyPath string    `json:"decoy_path"`
 	DecoyKind string    `json:"decoy_kind"`
 	Severity  string    `json:"severity"`
-	Chain     []Proc    `json:"chain"`   // reader first, then its parents up to init/shell
-	Summary   string    `json:"summary"` // factual one-liner: `node read a decoy credential (npm install foo)`
+	Chain     []Proc    `json:"chain"`             // reader first, then its parents up to init/shell
+	Summary   string    `json:"summary"`           // factual one-liner: `node read a decoy credential (npm install foo)`
 	Package   string    `json:"package,omitempty"` // package-manager command behind it, if any
 	Simulated bool      `json:"simulated"`         // true for `paddock test`
 	Learning  bool      `json:"learning"`          // logged quietly during learning mode
@@ -80,13 +80,13 @@ type Catch struct {
 
 // Session is one recorded fake-world (v2) interaction.
 type Session struct {
-	ID       string    `json:"id"`
-	CatchID  string    `json:"catch_id,omitempty"`
-	Service  string    `json:"service"` // ssh, http, db
-	Remote   string    `json:"remote"`
-	Started  time.Time `json:"started"`
-	Ended    time.Time `json:"ended,omitempty"`
-	Frames   []Frame   `json:"frames"`
+	ID      string    `json:"id"`
+	CatchID string    `json:"catch_id,omitempty"`
+	Service string    `json:"service"` // ssh, http, db
+	Remote  string    `json:"remote"`
+	Started time.Time `json:"started"`
+	Ended   time.Time `json:"ended,omitempty"`
+	Frames  []Frame   `json:"frames"`
 }
 
 // Frame is one timed input/output chunk of a session.
