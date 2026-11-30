@@ -38,7 +38,8 @@ archives: build-all
 	@rm -rf $(DIST)/stage
 
 checksums:
-	@cd $(DIST) && { sha256sum paddock_* Paddock-Setup-* 2>/dev/null || shasum -a 256 paddock_* Paddock-Setup-*; } | grep -v 'No such' > sha256sums.txt
+	@cd $(DIST) && files=$$(ls paddock_* Paddock-Setup* 2>/dev/null | sort -u) && \
+	{ if command -v sha256sum >/dev/null 2>&1; then sha256sum $$files; else shasum -a 256 $$files; fi; } > sha256sums.txt
 	@cat $(DIST)/sha256sums.txt
 
 test:
