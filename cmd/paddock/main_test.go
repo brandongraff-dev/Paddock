@@ -212,3 +212,23 @@ func TestApplyGlobals(t *testing.T) {
 		t.Fatal(rest)
 	}
 }
+
+func TestWindowsElevationQuotesSpaces(t *testing.T) {
+	cases := map[string]string{
+		`C:\Users\John Smith\.paddock`: `"C:\Users\John Smith\.paddock"`,
+		`C:\plain\path`:                `C:\plain\path`,
+		`dir with\`:                    `"dir with\\"`,
+		`say "hi"`:                     `"say \"hi\""`,
+		``:                             `""`,
+	}
+	for in, want := range cases {
+		if got := winEscapeArg(in); got != want {
+			t.Errorf("winEscapeArg(%q) = %s, want %s", in, got, want)
+		}
+	}
+	_, a := elevateCommand("windows", `C:\Program Files\Paddock\paddock.exe`,
+		[]string{"--paddock-home", `C:\Users\John Smith\.paddock`, "app-run"}, true, func(string) bool { return true })
+	if !strings.Contains(a[3], `-ArgumentList '--paddock-home "C:\Users\John Smith\.paddock" app-run'`) {
+		t.Fatal(a[3])
+	}
+}

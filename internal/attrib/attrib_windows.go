@@ -4,15 +4,19 @@ package attrib
 
 import (
 	"fmt"
+	"github.com/brandongraff-dev/paddock/internal/hidewin"
 	"os/exec"
 	"strconv"
-	"syscall"
 	"time"
 
 	"github.com/brandongraff-dev/paddock/internal/event"
 )
 
 const snapshotInterval = 1500 * time.Millisecond
+
+// Each PowerShell lookup costs 0.3-1s, and a chain has many hops. A table
+// entry from the rolling snapshot is good enough, so use it when it is recent.
+func init() { tableFresh = 5 * time.Second }
 
 const cimBase = `$ErrorActionPreference='SilentlyContinue';` +
 	`Get-CimInstance Win32_Process%s | ForEach-Object {` +
@@ -23,7 +27,7 @@ const cimBase = `$ErrorActionPreference='SilentlyContinue';` +
 
 func runCIM(script string) []event.Proc {
 	cmd := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script)
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	hidewin.Hide(cmd)
 	b, err := cmd.Output()
 	if err != nil {
 		return nil

@@ -49,6 +49,10 @@ type Pipeline struct {
 	// thefts, unless they carry the simulation marker.
 	SelfExe string
 
+	// LearningCap bounds how long learning mode may last, whatever config.json
+	// says (the file is user-writable). Zero = no cap.
+	LearningCap time.Time
+
 	ign *Ignore
 
 	mu       sync.Mutex
@@ -56,6 +60,50 @@ type Pipeline struct {
 		id string
 		t  time.Time
 	}
+	linked    map[string]string // session id -> catch id, so a session links once
+	lastAlert struct {
+		pid int
+		t   time.Time
+	}
+	window struct {
+		start time.Time
+		n     int
+		warn  bool
+	}
+}
+
+// Storage ceiling: more catches than this per minute are dropped (and said so
+// once), so a process that forks per read cannot grow the log without bound.
+const maxCatchesPerMinute = 120
+
+// alertCoalesce folds alerts from one reading process into a single alert.
+const alertCoalesce = 5 * time.Second
+
+func (p *Pipeline) admit(now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now.Sub(p.window.start) >= time.Minute {
+		p.window.start, p.window.n, p.window.warn = now, 0, false
+	}
+	p.window.n++
+	if p.window.n > maxCatchesPerMinute {
+		if !p.window.warn {
+			p.window.warn = true
+			p.logf("more than %d catches in a minute: dropping the rest of this minute", maxCatchesPerMinute)
+		}
+		return false
+	}
+	return true
+}
+
+func (p *Pipeline) shouldAlert(pid int, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.lastAlert.pid == pid && !p.lastAlert.t.IsZero() && now.Sub(p.lastAlert.t) < alertCoalesce {
+		return false
+	}
+	p.lastAlert.pid, p.lastAlert.t = pid, now
+	return true
 }
 
 func (p *Pipeline) now() time.Time {
@@ -89,7 +137,10 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 	if b.PID != 0 && p.OwnPID != 0 && b.PID == p.OwnPID {
 		return event.Catch{}, false
 	}
-	if b.PID != 0 && b.PID == quietPID() {
+	// status, doctor and disarm read the decoys to check them; they announce it
+	// in the self-read file. Backends that cannot name the reader (inotify,
+	// poll) report PID 0, so any bite inside the announced window is theirs.
+	if qp, active := quietPID(); active && (b.PID == 0 || b.PID == qp) {
 		return event.Catch{}, false
 	}
 	d, ok := p.decoyFor(b.Path)
@@ -109,8 +160,9 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 	if p.Attr != nil && b.PID > 0 {
 		chain = p.Attr.Chain(b.PID)
 	}
-	simulated := isSimulated(chain)
-	if !simulated && len(chain) == 0 && p.SimWindow != nil && p.SimWindow() {
+	simActive := p.SimWindow != nil && p.SimWindow()
+	simulated := isSimulated(chain, simActive)
+	if !simulated && len(chain) == 0 && simActive {
 		simulated = true
 	}
 	if !simulated && len(chain) > 0 {
@@ -123,9 +175,13 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 		if p.SelfExe != "" && chain[0].Exe == p.SelfExe {
 			return event.Catch{}, false
 		}
-		if p.ign.Match(chain[0].Name) {
+		if p.ign.MatchProc(chain[0]) {
+			p.logf("ignored a read of %s by %s (allow list)", d.Kind, chain[0].Name)
 			return event.Catch{}, false
 		}
+	}
+	if !p.admit(p.now()) {
+		return event.Catch{}, false
 	}
 
 	sev, pkg := attrib.Classify(chain)
@@ -137,7 +193,7 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 		Time: t, DecoyID: d.ID, DecoyPath: d.Path, DecoyKind: d.Kind,
 		Severity: sev, Chain: chain, Summary: attrib.Summarize(d.Kind, chain),
 		Package: pkg, Simulated: simulated,
-		Learning: !simulated && p.now().Before(cfg.LearningUntil),
+		Learning: !simulated && p.now().Before(p.learningUntil(cfg)),
 	}
 	stored, err := p.Store.Append(c)
 	if err != nil {
@@ -150,8 +206,18 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 		p.mu.Unlock()
 	}
 	p.logf("catch %s: %s", stored.ID, stored.Summary)
-	if p.Alert != nil && (!stored.Learning || stored.Simulated) {
-		p.Alert(stored, cfg)
+	// Learning mode quiets routine reads, never a high-severity read by a
+	// known process chain (installer parentage, odd location): a thief in the
+	// first day must not go unannounced.
+	loud := !stored.Learning || stored.Simulated || (stored.Severity == event.SevHigh && len(stored.Chain) > 0)
+	if p.Alert != nil && loud {
+		apid := 0
+		if len(stored.Chain) > 0 {
+			apid = stored.Chain[0].PID
+		}
+		if p.shouldAlert(apid, p.now()) {
+			p.Alert(stored, cfg)
+		}
 	}
 	return stored, true
 }
@@ -174,6 +240,11 @@ func (p *Pipeline) Run(ctx context.Context, in <-chan event.Bite) {
 // LinkSession attaches a fake-world session to the most recent real catch
 // (within SessionLinkWindow) and stores it.
 func (p *Pipeline) LinkSession(se event.Session) {
+	p.mu.Lock()
+	if id, ok := p.linked[se.ID]; ok && se.ID != "" {
+		se.CatchID = id // linked once, at the session's start
+	}
+	p.mu.Unlock()
 	if se.CatchID == "" {
 		p.mu.Lock()
 		id, t := p.lastReal.id, p.lastReal.t
@@ -182,17 +253,38 @@ func (p *Pipeline) LinkSession(se event.Session) {
 			se.CatchID = id
 		}
 	}
+	if se.ID != "" {
+		p.mu.Lock()
+		if p.linked == nil || len(p.linked) > 2000 {
+			p.linked = map[string]string{}
+		}
+		p.linked[se.ID] = se.CatchID
+		p.mu.Unlock()
+	}
 	if err := p.Store.SaveSession(se); err != nil {
 		p.logf("could not save session: %v", err)
 	}
 }
 
+func (p *Pipeline) learningUntil(cfg config.Config) time.Time {
+	t := cfg.LearningUntil
+	if !p.LearningCap.IsZero() && t.After(p.LearningCap) {
+		t = p.LearningCap
+	}
+	return t
+}
+
 // isSimulated extends sim.IsSimulated: the fake thief is a very short-lived
 // process, so its own command line is often gone before it can be read. Its
-// `sh -c "... __paddock-sim ..."` parent still carries the marker.
-func isSimulated(chain []event.Proc) bool {
+// `sh -c "... __paddock-sim ..."` parent still carries the marker, but that
+// looser match is only trusted while a `paddock test` window is open, so a
+// thief cannot hide by merely mentioning the marker in its arguments.
+func isSimulated(chain []event.Proc, testWindow bool) bool {
 	if sim.IsSimulated(chain) {
-		return true
+		return testWindow
+	}
+	if !testWindow {
+		return false
 	}
 	for _, p := range chain {
 		for _, a := range p.Cmdline {

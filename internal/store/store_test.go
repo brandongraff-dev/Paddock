@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -216,5 +217,29 @@ func TestExportAndStats(t *testing.T) {
 	st, err := s.Stats()
 	if err != nil || st.Total != 3 || st.BySeverity[event.SevHigh] != 2 || st.ByKind[event.KindSSH] != 1 || st.Simulated != 1 || st.LastCatch.IsZero() {
 		t.Fatalf("stats: %+v %v", st, err)
+	}
+}
+
+func TestSessionPruneAndExportRedaction(t *testing.T) {
+	st, _ := Open(t.TempDir())
+	for i := 0; i < MaxSessions+5; i++ {
+		if err := st.SaveSession(event.Session{ID: fmt.Sprintf("s_%04d", i), Service: "http"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ents, _ := os.ReadDir(filepath.Join(st.dir, "sessions"))
+	if len(ents) != MaxSessions {
+		t.Fatalf("kept %d sessions, want %d", len(ents), MaxSessions)
+	}
+	c, _ := st.Append(event.Catch{DecoyKind: "aws", Chain: []event.Proc{{PID: 1, Name: "cat", Cmdline: []string{"cat", "/home/bob/.aws/credentials"}}}})
+	var buf bytes.Buffer
+	if err := st.ExportWith(c.ID, &buf, func(s string) string { return strings.ReplaceAll(s, "/home/bob", "~") }); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "/home/bob") {
+		t.Fatalf("export not redacted:\n%s", buf.String())
+	}
+	if strings.Contains(buf.String(), "package install") || strings.Contains(buf.String(), "Please review the package") {
+		t.Fatal("non-package report mentions a package")
 	}
 }

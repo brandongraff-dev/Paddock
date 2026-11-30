@@ -6,6 +6,7 @@ import (
 	"context"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/brandongraff-dev/paddock/internal/event"
 )
@@ -86,7 +87,19 @@ func sameProc(a, b event.Proc) bool {
 	return d > -2*time.Second && d < 2*time.Second
 }
 
+// tableFresh, when non-zero, makes lookups trust a rolling-table entry seen
+// that recently instead of asking the OS again (Windows: asking is slow).
+var tableFresh time.Duration
+
 func (a *Attributor) lookup(pid int) (event.Proc, bool) {
+	if tableFresh > 0 {
+		a.mu.RLock()
+		e, ok := a.table[pid]
+		a.mu.RUnlock()
+		if ok && time.Since(e.seen) < tableFresh {
+			return e.proc, true
+		}
+	}
 	if p, ok := osLookup(pid); ok {
 		a.mu.Lock()
 		a.put(p, time.Now())
@@ -115,8 +128,42 @@ func (a *Attributor) Chain(pid int) []event.Proc {
 			p.Start.After(chain[n-1].Start.Add(2*time.Second)) {
 			break
 		}
-		chain = append(chain, p)
+		chain = append(chain, trimProc(p))
 		pid = p.PPID
 	}
 	return chain
+}
+
+// Command lines can be enormous (a shell running a whole script). Everything
+// downstream stores and prints them, so keep the head, which is what matters.
+const (
+	maxArgs     = 64
+	maxCmdBytes = 512
+)
+
+func trimProc(p event.Proc) event.Proc {
+	if len(p.Cmdline) == 0 {
+		return p
+	}
+	args := p.Cmdline
+	if len(args) > maxArgs {
+		args = args[:maxArgs]
+	}
+	out := make([]string, 0, len(args))
+	left := maxCmdBytes
+	for _, a := range args {
+		if left <= 0 {
+			break
+		}
+		if len(a) > left {
+			a = a[:left]
+			for len(a) > 0 && !utf8.ValidString(a) {
+				a = a[:len(a)-1]
+			}
+		}
+		out = append(out, a)
+		left -= len(a) + 1
+	}
+	p.Cmdline = out
+	return p
 }

@@ -11,10 +11,10 @@ package svc
 import (
 	"errors"
 	"fmt"
+	"github.com/brandongraff-dev/paddock/internal/hidewin"
 	"io"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"runtime"
 	"strings"
 )
@@ -54,8 +54,10 @@ const (
 
 // ---- rendering (pure, testable anywhere) ----
 
+// quoteSystemd quotes a unit-file word. systemd also expands %specifiers and
+// $VARIABLES inside ExecStart and Environment, so those are doubled.
 func quoteSystemd(s string) string {
-	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, `%`, `%%`, `$`, `$$`).Replace(s) + `"`
 }
 
 // RenderUnit renders the systemd unit.
@@ -69,7 +71,15 @@ func RenderUnit(s Spec) string {
 	if s.UserHome != "" {
 		b.WriteString("Environment=" + quoteSystemd("PADDOCK_USERHOME="+s.UserHome) + "\n")
 	}
-	b.WriteString("Restart=on-failure\nRestartSec=3\nNoNewPrivileges=yes\n\n[Install]\nWantedBy=multi-user.target\n")
+	// The daemon parses hostile network input in-process (fake world), so it
+	// gets only the capabilities it uses and a read-only view of the system.
+	b.WriteString("Restart=on-failure\nRestartSec=3\nNoNewPrivileges=yes\n")
+	b.WriteString("CapabilityBoundingSet=CAP_SYS_ADMIN CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_SYS_PTRACE\n")
+	b.WriteString("ProtectSystem=strict\nProtectHome=read-only\nPrivateTmp=yes\nProtectKernelModules=yes\nProtectControlGroups=yes\n")
+	if s.Home != "" {
+		b.WriteString("ReadWritePaths=" + quoteSystemd(s.Home) + "\n")
+	}
+	b.WriteString("\n[Install]\nWantedBy=multi-user.target\n")
 	return b.String()
 }
 
@@ -106,16 +116,33 @@ func RenderPlist(s Spec, logPath string) string {
 	return b.String()
 }
 
-// winTaskCommand is the /TR value: the daemon command line.
-func winTaskCommand(s Spec) string {
-	c := `"` + s.Exe + `"`
+// winTaskArgs is the daemon's argument string (everything after the exe).
+func winTaskArgs(s Spec) string {
+	var c string
 	if s.Home != "" {
-		c += ` --paddock-home "` + s.Home + `"`
+		c += `--paddock-home "` + s.Home + `" `
 	}
 	if s.UserHome != "" {
-		c += ` --paddock-userhome "` + s.UserHome + `"`
+		c += `--paddock-userhome "` + s.UserHome + `" `
 	}
-	return c + " daemon"
+	return c + "daemon"
+}
+
+func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// winTaskScript registers the logon task with the settings a never-ending
+// guard needs. schtasks /Create defaults would kill it after 72 hours and
+// refuse to run it on battery, silently leaving the machine unguarded.
+func winTaskScript(s Spec) string {
+	return strings.Join([]string{
+		`$ErrorActionPreference='Stop'`,
+		`$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name`,
+		`$a=New-ScheduledTaskAction -Execute ` + psq(s.Exe) + ` -Argument ` + psq(winTaskArgs(s)),
+		`$t=New-ScheduledTaskTrigger -AtLogOn -User $me`,
+		`$set=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -Hidden`,
+		`$p=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Highest`,
+		`Register-ScheduledTask -TaskName ` + psq(TaskName) + ` -Action $a -Trigger $t -Settings $set -Principal $p -Force | Out-Null`,
+	}, "; ")
 }
 
 // PlanInstall returns the install steps for goos.
@@ -128,15 +155,17 @@ func PlanInstall(goos string, s Spec) ([]Step, error) {
 			{Desc: "start Paddock now and at every boot", Cmd: []string{"systemctl", "enable", "--now", "paddock.service"}},
 		}, nil
 	case "darwin":
-		logp := filepath.Join(orDefault(s.Home, "/var/log"), "daemon.log")
+		// the root daemon logs to a root-owned file, never into the user's directory
+		logp := "/var/log/paddock.log"
 		return []Step{
 			{Desc: "write the launchd daemon", File: PlistPath, Content: RenderPlist(s, logp), Mode: 0o644},
+			{Desc: "unload an older copy, if any", Cmd: []string{"launchctl", "bootout", "system/" + PlistName}, Optional: true},
 			{Desc: "load it", Cmd: []string{"launchctl", "bootstrap", "system", PlistPath}},
 			{Desc: "make sure it is running", Cmd: []string{"launchctl", "kickstart", "-k", "system/" + PlistName}, Optional: true},
 		}, nil
 	case "windows":
 		return []Step{
-			{Desc: "create the logon task (highest rights)", Cmd: []string{"schtasks", "/Create", "/F", "/SC", "ONLOGON", "/RL", "HIGHEST", "/TN", TaskName, "/TR", winTaskCommand(s)}},
+			{Desc: "create the logon task (highest rights, no time limit, runs on battery)", Cmd: []string{"powershell", "-NoProfile", "-NonInteractive", "-Command", winTaskScript(s)}},
 			{Desc: "start it now", Cmd: []string{"schtasks", "/Run", "/TN", TaskName}},
 		}, nil
 	}
@@ -164,13 +193,6 @@ func PlanUninstall(goos string, s Spec) ([]Step, error) {
 		}, nil
 	}
 	return nil, ErrNoManager
-}
-
-func orDefault(a, b string) string {
-	if a != "" {
-		return a
-	}
-	return b
 }
 
 // ---- execution ----
@@ -212,7 +234,9 @@ func run(steps []Step, s Spec) error {
 			}
 		default:
 			var out []byte
-			out, err = exec.Command(st.Cmd[0], st.Cmd[1:]...).CombinedOutput()
+			c := exec.Command(st.Cmd[0], st.Cmd[1:]...)
+			hidewin.Hide(c)
+			out, err = c.CombinedOutput()
 			if err != nil {
 				err = fmt.Errorf("%s: %w (%s)", strings.Join(st.Cmd, " "), err, strings.TrimSpace(string(out)))
 			}
@@ -243,6 +267,13 @@ func Install(s Spec) error {
 	goos := runtime.GOOS
 	if !s.DryRun && !usable() {
 		return ErrNoManager
+	}
+	if !s.DryRun {
+		exe, err := SecureExe(s.Exe)
+		if err != nil {
+			return err
+		}
+		s.Exe = exe
 	}
 	steps, err := PlanInstall(goos, s)
 	if err != nil {
@@ -275,7 +306,9 @@ func Installed() bool {
 		_, err := os.Stat(PlistPath)
 		return err == nil
 	case "windows":
-		return exec.Command("schtasks", "/Query", "/TN", TaskName).Run() == nil
+		c := exec.Command("schtasks", "/Query", "/TN", TaskName)
+		hidewin.Hide(c)
+		return c.Run() == nil
 	}
 	return false
 }

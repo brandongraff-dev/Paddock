@@ -3,7 +3,7 @@ class Paddock < Formula
   desc "Plant fake credentials, catch whatever steals them"
   homepage "https://openpaddock.dev"
   version "@VERSION@"
-  license "MIT"
+  license "Apache-2.0"
 
   on_macos do
     on_arm do

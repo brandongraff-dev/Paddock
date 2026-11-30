@@ -122,7 +122,7 @@ func cmdStatus(e *env, args []string) int {
 	}
 	fmt.Fprintf(w, "Service:    %s\n", map[bool]string{true: "installed (starts on its own)", false: "not installed"}[r.ServiceInstall])
 	if r.LearningLeft != "" {
-		fmt.Fprintf(w, "Learning:   %s left; reads are logged quietly, no alerts yet\n", r.LearningLeft)
+		fmt.Fprintf(w, "Learning:   %s left; routine reads are logged quietly; high-severity reads (package installs, odd locations) still alert\n", r.LearningLeft)
 	} else {
 		fmt.Fprintln(w, "Learning:   done; every read now raises an alert")
 	}

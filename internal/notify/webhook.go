@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/brandongraff-dev/paddock/internal/card"
 	"io"
 	"net"
 	"net/http"
@@ -198,7 +199,7 @@ func (r redactor) apply(s string) string {
 	for _, p := range r.pairs {
 		s = strings.ReplaceAll(s, p[0], p[1])
 	}
-	return s
+	return card.Redact(s, card.Options{}) // token-shaped strings in command lines
 }
 
 func parseURL(s string) (*url.URL, error) { return url.Parse(s) }

@@ -45,7 +45,7 @@ func (w *World) serveHTTP(ctx context.Context, l net.Listener) {
 		srv.Close()
 		recs.Range(func(_, v any) bool { v.(*recorder).finish(); return true })
 	}()
-	_ = srv.Serve(l)
+	_ = srv.Serve(newLimitListener(l, 64))
 }
 
 // limitHTTP enforces the per-session duration via a request deadline and the

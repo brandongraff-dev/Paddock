@@ -3,7 +3,7 @@ on:
   push:
     tags: ["v*"]
 permissions:
-  contents: write
+  contents: read
 jobs:
   binaries:
     runs-on: ubuntu-latest
@@ -17,6 +17,13 @@ jobs:
       - run: go test ./...
       - name: build archives
         run: make archives VERSION=${GITHUB_REF_NAME#v}
+      - name: smoke-test the linux archive
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          tar -xzf dist/paddock_${v}_linux_amd64.tar.gz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/paddock_${v}_linux_amd64/paddock" version
+          test -f "$RUNNER_TEMP/paddock_${v}_linux_amd64/README.md"
+          test -f "$RUNNER_TEMP/paddock_${v}_linux_amd64/LICENSE"
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -37,8 +44,10 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: build installer
         shell: pwsh
+        env:
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          $v = "${{ github.ref_name }}".TrimStart("v")
+          $v = $env:REF_NAME.TrimStart("v")
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\dist\paddock_${v}_windows_amd64.exe" packaging\windows\paddock.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -49,6 +58,8 @@ jobs:
   publish:
     needs: [binaries, installer]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -57,8 +68,9 @@ jobs:
           merge-multiple: true
       - name: checksums and package manifests
         run: |
+          make aliases
           cd dist
-          sha256sum paddock_*.zip paddock_*.tar.gz Paddock-Setup-*.exe > sha256sums.txt
+          sha256sum paddock_*.zip paddock_*.tar.gz Paddock-Setup*.exe > sha256sums.txt
           cat sha256sums.txt
           cd ..
           # Fill the templates (sha placeholders) so maintainers can copy them to the tap/winget/scoop repos.
@@ -69,6 +81,6 @@ jobs:
           files: |
             dist/*.zip
             dist/*.tar.gz
-            dist/Paddock-Setup-*.exe
+            dist/Paddock-Setup*.exe
             dist/sha256sums.txt
             dist/manifests/**

@@ -26,7 +26,29 @@ type State struct {
 	LLMTokens int
 }
 
-const maxHistory = 200
+const (
+	maxHistory  = 200
+	maxEnvValue = 4096     // bytes per variable and per expanded word
+	maxEnvVars  = 256      // variables per session
+	maxFileSize = 64 << 10 // bytes per fake file
+	maxFiles    = 128      // fake files per session
+)
+
+func clip(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// setEnv stores a variable within the per-session limits. The thief types
+// into this world, so nothing it does may grow memory without bound.
+func (s *State) setEnv(k, v string) {
+	if _, ok := s.Env[k]; !ok && len(s.Env) >= maxEnvVars {
+		return
+	}
+	s.Env[clip(k, 128)] = clip(v, maxEnvValue)
+}
 
 // NewState returns a fresh session state for the given login name.
 func NewState(user string) *State {
@@ -255,12 +277,15 @@ func (s *State) list(abs string) []fsEntry {
 
 func (s *State) writeFile(abs, content string, appendTo bool) {
 	delete(s.Gone, abs)
+	if _, exists := s.Files[abs]; !exists && len(s.Files) >= maxFiles {
+		return
+	}
 	if appendTo {
 		if old, ok := s.readFile(abs); ok {
 			content = old + content
 		}
 	}
-	s.Files[abs] = content
+	s.Files[abs] = clip(content, maxFileSize)
 }
 
 func (s *State) remove(abs string) {

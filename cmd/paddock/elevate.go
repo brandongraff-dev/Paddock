@@ -29,12 +29,16 @@ func elevateArgs(sub ...string) []string {
 func elevateCommand(goos, exe string, args []string, tty bool, have func(string) bool) (string, []string) {
 	switch goos {
 	case "windows":
+		// Start-Process joins -ArgumentList elements with spaces and adds no
+		// quoting, so a profile path like C:\Users\John Smith would split.
+		// Build the one command line ourselves (CommandLineToArgvW rules) and
+		// pass it as a single PowerShell string.
 		var q []string
 		for _, a := range args {
-			q = append(q, "'"+strings.ReplaceAll(a, "'", "''")+"'")
+			q = append(q, winEscapeArg(a))
 		}
-		script := fmt.Sprintf("Start-Process -FilePath '%s' -ArgumentList %s -Verb RunAs -Wait -WindowStyle Hidden",
-			strings.ReplaceAll(exe, "'", "''"), strings.Join(q, ","))
+		script := fmt.Sprintf("Start-Process -FilePath '%s' -ArgumentList '%s' -Verb RunAs -Wait -WindowStyle Hidden",
+			strings.ReplaceAll(exe, "'", "''"), strings.ReplaceAll(strings.Join(q, " "), "'", "''"))
 		return "powershell", []string{"-NoProfile", "-NonInteractive", "-Command", script}
 	case "darwin":
 		if !tty && have("osascript") {
@@ -52,6 +56,35 @@ func elevateCommand(goos, exe string, args []string, tty bool, have func(string)
 		}
 	}
 	return "sudo", append([]string{exe}, args...)
+}
+
+// winEscapeArg quotes one argument so CommandLineToArgvW (and Go's runtime)
+// reads it back unchanged.
+func winEscapeArg(s string) string {
+	if s != "" && !strings.ContainsAny(s, " \t\n\v\"") {
+		return s
+	}
+	var b strings.Builder
+	b.WriteByte('"')
+	bs := 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch c {
+		case '\\':
+			bs++
+			continue
+		case '"':
+			b.WriteString(strings.Repeat(`\`, bs*2+1))
+			b.WriteByte('"')
+		default:
+			b.WriteString(strings.Repeat(`\`, bs))
+			b.WriteByte(c)
+		}
+		bs = 0
+	}
+	b.WriteString(strings.Repeat(`\`, bs*2))
+	b.WriteByte('"')
+	return b.String()
 }
 
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }

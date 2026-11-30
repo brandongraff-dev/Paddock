@@ -53,6 +53,9 @@ func cmdNeigh(e *env, args []string) int {
 func cmdDaemon(e *env, args []string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if launchedFromExplorer() {
+		hideConsole() // started by Task Scheduler: don't leave a console window open
+	}
 	o := daemon.Options{Version: version}
 	if isTerminal(os.Stderr) {
 		o.Stderr = os.Stderr
@@ -69,6 +72,7 @@ func cmdAllow(e *env, args []string) int {
 	list := fs.Bool("list", false, "show the allow list")
 	remove := fs.Bool("remove", false, "remove the named process from the allow list")
 	asJSON := fs.Bool("json", false, "machine-readable --list")
+	force := fs.Bool("force", false, "allow a shell or interpreter (this can blind Paddock to supply-chain theft)")
 	pos, code, ok := parse(fs, args)
 	if !ok {
 		return code
@@ -98,6 +102,10 @@ func cmdAllow(e *env, args []string) int {
 		return exitUsage
 	}
 	name := strings.TrimSpace(pos[0])
+	if !*remove && daemon.IsInterpreter(name) && !*force {
+		fmt.Fprintf(e.err, "%q is a shell or interpreter. Allow-listing it would hide every poisoned package that runs inside it,\nwhich is exactly the theft Paddock exists to catch. If you really mean it: paddock allow %s --force\n", name, name)
+		return exitUsage
+	}
 	var out []string
 	found := false
 	for _, n := range cfg.Ignore {
@@ -151,11 +159,17 @@ func pickCatch(e *env, st *store.Store, pos []string) (event.Catch, bool) {
 		}
 		return c, true
 	}
-	all, _ := st.List(1)
+	all, _ := st.List(0)
 	if len(all) == 0 {
 		fmt.Fprintln(e.err, "Nothing caught yet. Try: paddock test")
 		return event.Catch{}, false
 	}
+	for _, c := range all { // newest first: prefer a real, non-learning catch
+		if !c.Simulated && !c.Learning {
+			return c, true
+		}
+	}
+	fmt.Fprintln(e.err, "No real catch yet; using the latest entry (a drill or a quiet learning-mode read).")
 	return all[0], true
 }
 
@@ -199,12 +213,13 @@ func cmdCard(e *env, args []string) int {
 func cmdExport(e *env, args []string) int {
 	fs := newFlags(e, "export")
 	out := fs.String("out", "", "write here instead of stdout")
+	noRedact := fs.Bool("no-redact", false, "keep your username, home path and hostname in the bundle")
 	pos, code, ok := parse(fs, args)
 	if !ok {
 		return code
 	}
 	if len(pos) != 1 {
-		fmt.Fprintln(e.err, "usage: paddock export <catch-id> [--out file]")
+		fmt.Fprintln(e.err, "usage: paddock export <catch-id> [--out file] [--no-redact]")
 		return exitUsage
 	}
 	st, ok := openStore(e)
@@ -221,7 +236,16 @@ func cmdExport(e *env, args []string) int {
 		defer f.Close()
 		w = f
 	}
-	if err := st.Export(pos[0], w); err != nil {
+	var redact func(string) string
+	if cfg, _ := config.Load(); cfg.Redact && !*noRedact {
+		o := card.Options{Redact: true, Home: config.UserHome()}
+		if u, err := user.Current(); err == nil {
+			o.Username = u.Username
+		}
+		o.Hostname, _ = os.Hostname()
+		redact = func(x string) string { return card.Redact(x, o) }
+	}
+	if err := st.ExportWith(pos[0], w, redact); err != nil {
 		fmt.Fprintf(e.err, "export failed: %v\n", err)
 		return exitFail
 	}
@@ -234,8 +258,11 @@ func cmdExport(e *env, args []string) int {
 // safeText strips terminal control characters from thief-controlled text.
 func safeText(s string) string {
 	return strings.Map(func(r rune) rune {
-		if r == '\n' || r == '\t' || r == '\r' {
+		if r == '\n' || r == '\t' {
 			return r
+		}
+		if r == '\r' || (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x200e || r == 0x200f || r == 0x061c {
+			return -1 // a bare CR lets a line overwrite itself; bidi controls reorder text
 		}
 		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
 			return -1

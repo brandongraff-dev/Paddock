@@ -62,7 +62,7 @@ func armCore(e *env, fakeWorld bool) (event.Manifest, error) {
 		fmt.Fprintln(e.out, "Fake world: on (a make-believe server on localhost for thieves to rob).")
 	}
 	if !cfg.LearningUntil.IsZero() && cfg.LearningUntil.After(timeNow()) {
-		fmt.Fprintf(e.out, "Learning mode: %s of quiet logging first, so normal tools do not cry wolf.\n", humanDur(cfg.LearningUntil.Sub(timeNow())))
+		fmt.Fprintf(e.out, "Learning mode: %s of quiet logging first, so normal tools do not cry wolf. Routine reads are logged without alerts; a high-severity read (a package install, an odd location) still alerts.\n", humanDur(cfg.LearningUntil.Sub(timeNow())))
 	}
 	return m, nil
 }
@@ -143,9 +143,12 @@ func cmdDisarm(e *env, args []string) int {
 		if err := watch.Cleanup(planter.Paths(m)); err != nil {
 			fmt.Fprintf(e.err, "note: could not clear audit entries (%v); harmless\n", err)
 		}
-		removed, err := planter.Disarm()
+		removed, kept, err := planter.DisarmDetail()
 		for _, p := range removed {
 			report = append(report, "removed "+shorten(p))
+		}
+		for _, p := range kept {
+			report = append(report, "left "+shorten(p)+" in place: it changed since Paddock planted it (it may now hold your real data)")
 		}
 		if err != nil {
 			fmt.Fprintf(e.err, "disarm problem: %v\nNothing is lost: the manifest is kept, so re-running `paddock disarm` retries.\n", err)

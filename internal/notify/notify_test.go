@@ -139,7 +139,7 @@ func TestTerminalDrillAndHostile(t *testing.T) {
 	var b bytes.Buffer
 	Terminal(&b, c, false)
 	out := b.String()
-	if !strings.Contains(out, "(drill: this was paddock test)") {
+	if !strings.Contains(out, "(drill: nothing real was touched)") {
 		t.Error("missing drill note")
 	}
 	if strings.ContainsAny(out, "\x1b\x07") {
@@ -217,5 +217,27 @@ func TestDesktopDispatchAndRateLimit(t *testing.T) {
 	rateMu.Unlock()
 	if err := Desktop("t", "b"); !errors.Is(err, ErrRateLimited) {
 		t.Errorf("want rate limit, got %v", err)
+	}
+}
+
+func TestCleanStripsBidiOverrides(t *testing.T) {
+	got := clean("evil‮txt.exe⁦x", 50)
+	if strings.ContainsAny(got, "‮⁦") {
+		t.Fatalf("bidi controls survived: %q", got)
+	}
+}
+
+func TestLinuxUrgencyFollowsSeverity(t *testing.T) {
+	var got []string
+	old := runCmd
+	defer func() { runCmd = old }()
+	runCmd = func(_ context.Context, name string, args ...string) error { got = args; return nil }
+	desktopOnU(context.Background(), "linux", "t", "b", false)
+	if got[1] != "--urgency=normal" {
+		t.Fatalf("args %v", got)
+	}
+	desktopOnU(context.Background(), "linux", "t", "b", true)
+	if got[1] != "--urgency=critical" {
+		t.Fatalf("args %v", got)
 	}
 }

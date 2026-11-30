@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/brandongraff-dev/paddock/internal/fakeworld"
 	"github.com/brandongraff-dev/paddock/internal/notify"
 	"github.com/brandongraff-dev/paddock/internal/planter"
+	"github.com/brandongraff-dev/paddock/internal/safefs"
 	"github.com/brandongraff-dev/paddock/internal/store"
 	"github.com/brandongraff-dev/paddock/internal/watch"
 )
@@ -47,7 +49,7 @@ func Run(ctx context.Context, o Options) error {
 	if err := os.MkdirAll(home, 0o700); err != nil {
 		return err
 	}
-	lf, err := os.OpenFile(LogFile(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	lf, err := safefs.OpenFile(LogFile(), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err
 	}
@@ -59,9 +61,14 @@ func Run(ctx context.Context, o Options) error {
 	lg := log.New(sinks, "", log.LstdFlags)
 	logf := func(f string, a ...any) { lg.Printf(f, a...) }
 
-	if pid, ok := Running(); ok {
-		return fmt.Errorf("a Paddock daemon is already running (pid %d)", pid)
+	lock, err := safefs.TryLock(LockFile())
+	if err != nil {
+		if errors.Is(err, safefs.ErrLocked) {
+			return fmt.Errorf("a Paddock daemon is already running (pid %d)", ReadPID())
+		}
+		return err
 	}
+	defer lock.Unlock()
 	m, err := planter.LoadManifest()
 	if err != nil {
 		return ErrNotArmed
@@ -74,7 +81,7 @@ func Run(ctx context.Context, o Options) error {
 	if err != nil {
 		return err
 	}
-	_ = os.WriteFile(PIDFile(), []byte(strconv.Itoa(os.Getpid())), 0o600)
+	_ = safefs.WriteFile(PIDFile(), []byte(strconv.Itoa(os.Getpid())), 0o600)
 	defer os.Remove(PIDFile())
 	defer os.Remove(InfoFile())
 	logf("paddock %s daemon starting (pid %d, home %s)", o.Version, os.Getpid(), home)
@@ -92,13 +99,21 @@ func Run(ctx context.Context, o Options) error {
 	alert := func(c event.Catch, cfg config.Config) {
 		notify.Terminal(lg.Writer(), c, false)
 		if !cfg.Quiet {
+			title, body := "Paddock: "+c.Severity+" catch", c.Summary
+			if c.Simulated {
+				title = "Paddock drill"
+			} else if len(c.Chain) == 0 {
+				title = "Paddock: a decoy was read"
+				body += " (Paddock could not name the process: it exited too fast or has no admin rights; run `paddock arm`)"
+			}
+			critical := c.Severity == event.SevHigh && !c.Simulated && len(c.Chain) > 0
 			go func() {
-				if err := notify.Desktop("Paddock: "+c.Severity+" catch", c.Summary); err != nil && !errors.Is(err, notify.ErrRateLimited) {
+				if err := notify.DesktopLevel(title, body, critical); err != nil && !errors.Is(err, notify.ErrRateLimited) {
 					logf("desktop notification failed: %v", err)
 				}
 			}()
 		}
-		if cfg.WebhookURL != "" {
+		if cfg.WebhookURL != "" && hookSlot(time.Now()) {
 			go func() {
 				if err := notify.Webhook(cfg.WebhookURL, c); err != nil {
 					logf("webhook failed: %v", err)
@@ -107,7 +122,8 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 	pl := &Pipeline{Manifest: m, Attr: attr, Store: st, Config: loadCfg, Alert: alert,
-		OwnPID: os.Getpid(), Logf: logf, SimWindow: testActive}
+		OwnPID: os.Getpid(), Logf: logf, SimWindow: testActive,
+		LearningCap: time.Now().Add(24 * time.Hour)}
 
 	w := o.Watcher
 	if w == nil {
@@ -158,7 +174,7 @@ func Run(ctx context.Context, o Options) error {
 	// fake world (v2)
 	if cfg.FakeWorld {
 		var imp fakeworld.Improviser = fakeworld.NewScripted()
-		if cfg.LLMProvider != "" && cfg.LLMKeyEnv != "" {
+		if cfg.LLMProvider != "" && validKeyEnv(cfg.LLMKeyEnv) {
 			imp = fakeworld.NewLLM(cfg.LLMProvider, os.Getenv(cfg.LLMKeyEnv), imp)
 		}
 		fw := fakeworld.New(fakeworld.Options{Improviser: imp, OnSession: pl.LinkSession,
@@ -185,3 +201,30 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 }
+
+// webhookBudget bounds webhook posts so a process that forks per read cannot
+// flood a Slack channel (or make the daemon spawn unbounded goroutines).
+var webhookBudget struct {
+	mu    sync.Mutex
+	start time.Time
+	n     int
+}
+
+const maxWebhooksPerMinute = 10
+
+func hookSlot(now time.Time) bool {
+	webhookBudget.mu.Lock()
+	defer webhookBudget.mu.Unlock()
+	if now.Sub(webhookBudget.start) >= time.Minute {
+		webhookBudget.start, webhookBudget.n = now, 0
+	}
+	webhookBudget.n++
+	return webhookBudget.n <= maxWebhooksPerMinute
+}
+
+// keyEnvRe limits which environment variables config.json may name as the
+// LLM key: the file is user-writable but the daemon's environment is root's,
+// so an arbitrary name would let a user-level process read any root variable.
+var keyEnvRe = regexp.MustCompile(`^[A-Z0-9_]*(API_KEY|ANTHROPIC)[A-Z0-9_]*$`)
+
+func validKeyEnv(name string) bool { return keyEnvRe.MatchString(name) }

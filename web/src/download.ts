@@ -26,8 +26,9 @@ export function detect(): Target | null {
   if (/android|iphone|ipad|ipod|cros/i.test(plat)) return null;
   const find = (id: string) => TARGETS.find((t) => t.id === id) ?? null;
   if (/win/i.test(plat)) return find("win");
-  // Browsers do not reveal the Mac CPU; Apple silicon is the safe default and Intel stays one click away.
-  if (/mac/i.test(plat)) return find("mac-arm");
+  // Browsers cannot tell Intel from Apple silicon, and the wrong build will not run.
+  // Offer no guess: the page then lists both Mac builds, and install.sh checks the CPU itself.
+  if (/mac/i.test(plat)) return null;
   if (/linux|x11/i.test(plat)) return /aarch64|arm64|armv8/i.test(plat) ? find("linux-arm") : find("linux-x64");
   return null;
 }

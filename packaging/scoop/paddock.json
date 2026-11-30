@@ -2,7 +2,7 @@
   "version": "@VERSION@",
   "description": "Plant fake credentials on your machine and catch whatever steals them.",
   "homepage": "https://openpaddock.dev",
-  "license": "MIT",
+  "license": "Apache-2.0",
   "architecture": {
     "64bit": {
       "url": "https://github.com/brandongraff-dev/Paddock/releases/download/v@VERSION@/paddock_@VERSION@_windows_amd64.zip",

@@ -83,6 +83,9 @@ func Terminal(w io.Writer, c event.Catch, color bool) {
 		fmt.Fprintln(w, p.wrap(sc, l))
 	}
 	banner := " ==== CAUGHT [" + strings.ToUpper(clean(sev, 10)) + "] ===="
+	if len(c.Chain) == 0 {
+		banner = " ==== CAUGHT [UNRATED: process not named] ===="
+	}
 	if c.Simulated {
 		banner = " ==== CAUGHT (drill) ===="
 	}
@@ -101,7 +104,7 @@ func Terminal(w io.Writer, c event.Catch, color bool) {
 		fmt.Fprintln(w, p.wrap(sc, l[:strings.Index(l, "|")])+l[strings.Index(l, "|")+1:])
 	}
 	if c.Simulated {
-		fmt.Fprintln(w, " "+p.wrap(ansiDim, "(drill: this was paddock test)"))
+		fmt.Fprintln(w, " "+p.wrap(ansiDim, "(drill: nothing real was touched)"))
 	}
 }
 
@@ -109,7 +112,7 @@ func Terminal(w io.Writer, c event.Catch, color bool) {
 // separating the (colored) branch drawing from the label.
 func chainTree(chain []event.Proc) []string {
 	if len(chain) == 0 {
-		return []string{"   |(unknown process)"}
+		return []string{"   |(unknown process: it exited before it could be read, or Paddock has no admin rights; `paddock arm` can fix that)"}
 	}
 	labels := make([]string, 0, len(chain))
 	for i := len(chain) - 1; i >= 0; i-- {

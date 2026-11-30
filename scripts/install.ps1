@@ -31,6 +31,8 @@ try {
   $zip = Join-Path $tmp "$name.zip"
   Invoke-WebRequest -UseBasicParsing -Uri "$base/download/v$ver/$name.zip" -OutFile $zip
   $sums = (Invoke-WebRequest -UseBasicParsing -Uri "$base/download/v$ver/sha256sums.txt").Content
+  # GitHub may serve this as application/octet-stream, which PowerShell returns as bytes
+  if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
   $want = ($sums -split "`n" | Where-Object { $_ -match "\s\*?$([regex]::Escape("$name.zip"))\s*$" } | Select-Object -First 1) -split "\s+" | Select-Object -First 1
   if (-not $want) { throw "no checksum listed for $name.zip" }
   $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
@@ -41,9 +43,10 @@ try {
   New-Item -ItemType Directory -Path $dest -Force | Out-Null
   Copy-Item (Join-Path $tmp "$name\paddock.exe") (Join-Path $dest "paddock.exe") -Force
 
-  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+  $userPath = [string][Environment]::GetEnvironmentVariable("Path", "User")  # may be unset
   if (($userPath -split ";") -notcontains $dest) {
-    [Environment]::SetEnvironmentVariable("Path", ($userPath.TrimEnd(";") + ";" + $dest), "User")
+    $newPath = if ($userPath.Trim()) { $userPath.TrimEnd(";") + ";" + $dest } else { $dest }
+    [Environment]::SetEnvironmentVariable("Path", $newPath, "User")
     Write-Host "added $dest to your user PATH (open a new terminal to pick it up)"
   }
 } finally {

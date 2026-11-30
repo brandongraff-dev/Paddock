@@ -26,6 +26,9 @@ Undo everything any time with: paddock disarm  (or uninstall Paddock).`
 // runApp is the double-click experience (Windows Explorer).
 func runApp() int {
 	e := &env{out: os.Stdout, err: os.Stderr}
+	if launchedFromExplorer() {
+		hideConsole() // no black console behind the welcome dialog
+	}
 	if _, running := daemon.Running(); running {
 		if _, err := planter.LoadManifest(); err == nil {
 			hideConsole()
@@ -40,16 +43,25 @@ func runApp() int {
 	if !isElevated() {
 		hideConsole()
 		if err := runElevated(e, "app-run"); err != nil {
-			msgBox("Paddock", "Paddock could not get permission ("+err.Error()+").\nYou can still use it from a terminal: paddock arm --no-elevate", false)
+			msgBox("Paddock", "Paddock could not get permission ("+err.Error()+").\nTry again from the Start menu and choose Yes at the permission prompt, or open Windows Terminal and run: paddock arm --no-elevate", false)
 			return exitFail
+		}
+		// open the dashboard from THIS (normal-rights) process, never from the elevated one
+		if cfg, err := config.Load(); err == nil {
+			if _, running := daemon.Running(); running {
+				_ = openBrowser(dashURL(cfg))
+			}
 		}
 		return exitOK
 	}
-	return cmdAppRun(e, nil)
+	return appRun(e, true)
 }
 
-// cmdAppRun is the elevated half of the double-click flow: arm, guard, test, open.
-func cmdAppRun(e *env, args []string) int {
+// cmdAppRun is the elevated half of the double-click flow: arm, guard, test.
+// It does not open the browser: the non-elevated parent does that.
+func cmdAppRun(e *env, args []string) int { return appRun(e, false) }
+
+func appRun(e *env, openDash bool) int {
 	hideConsole()
 	if _, err := armCore(quiet(e), true); err != nil {
 		msgBox("Paddock", "Could not plant the decoys: "+err.Error(), false)
@@ -69,8 +81,11 @@ func cmdAppRun(e *env, args []string) int {
 	} else {
 		msg += "\n\nThe test thief was not noticed within 20 seconds. Open the dashboard and run `paddock doctor` for hints."
 	}
-	msg += "\n\nThe dashboard will open now. Remove everything any time with: paddock disarm"
-	_ = openBrowser(dashURL(cfg))
+	msg += "\n\nFor the first 24 hours Paddock logs routine reads quietly (high-severity ones still alert) so your normal tools do not cry wolf."
+	msg += "\nThe dashboard will open now. Remove everything any time with: paddock disarm"
+	if openDash {
+		_ = openBrowser(dashURL(cfg))
+	}
 	msgBox("Paddock", msg, false)
 	_ = runtime.GOOS
 	return exitOK

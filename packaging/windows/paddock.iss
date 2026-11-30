@@ -43,7 +43,6 @@ FinishedLabel=Paddock is installed. Open it from the Start menu to arm your deco
 
 [Tasks]
 Name: "addtopath"; Description: "Add paddock to PATH (so you can type ""paddock"" in a terminal)"; GroupDescription: "Extras:"
-Name: "autostart"; Description: "Start Paddock when I sign in"; GroupDescription: "Extras:"; Flags: unchecked
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "paddock.exe"; Flags: ignoreversion
@@ -54,18 +53,43 @@ Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{group}\Paddock"; Filename: "{app}\paddock.exe"; IconFilename: "{app}\paddock.exe"
 Name: "{group}\Uninstall Paddock"; Filename: "{uninstallexe}"
 
+; No autostart entry: `paddock arm` registers an elevated logon task, and a second,
+; non-elevated daemon from a Run key would win the race and leave the guard unable to name processes.
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Paddock"; ValueData: """{app}\paddock.exe"" daemon"; Flags: uninsdeletevalue; Tasks: autostart
+; Remember whose decoys these are, so uninstall (which may run as a different admin) can find them.
+Root: HKLM; Subkey: "Software\Paddock"; ValueType: string; ValueName: "UserProfile"; ValueData: "{%USERPROFILE}"; Flags: uninsdeletekey
 
 [Run]
-Filename: "{app}\paddock.exe"; Description: "Open Paddock now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\paddock.exe"; Description: "Open Paddock now"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Remove every decoy (and only the decoys) before the binary goes away.
-Filename: "{app}\paddock.exe"; Parameters: "disarm"; Flags: runhidden waituntilterminated; RunOnceId: "PaddockDisarm"
+Filename: "{app}\paddock.exe"; Parameters: "--paddock-userhome ""{code:SavedProfile}"" --paddock-home ""{code:SavedProfile}\.paddock"" disarm"; Flags: runhidden waituntilterminated skipifdoesntexist; RunOnceId: "PaddockDisarm"
 
 [Code]
 const EnvKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+// RemoveDir removes exactly the whole PATH entry Dir (any case), never a longer
+// entry that merely starts with it (C:\Program Files\Paddock2).
+function RemoveDir(P, Dir: string): string;
+var S: string; I: Integer;
+begin
+  S := ';' + P + ';';
+  repeat
+    I := Pos(';' + Uppercase(Dir) + ';', Uppercase(S));
+    if I > 0 then Delete(S, I, Length(Dir) + 1);
+  until I = 0;
+  if (Length(S) > 0) and (S[1] = ';') then Delete(S, 1, 1);
+  if (Length(S) > 0) and (S[Length(S)] = ';') then Delete(S, Length(S), 1);
+  Result := S;
+end;
+
+// The profile the installer recorded, falling back to the current one.
+function SavedProfile(Param: string): string;
+begin
+  if not RegQueryStringValue(HKLM, 'Software\Paddock', 'UserProfile', Result) then
+    Result := ExpandConstant('{%USERPROFILE}');
+end;
 
 procedure EditPath(Add: Boolean);
 var P, Dir: string;
@@ -78,16 +102,27 @@ begin
       RegWriteExpandStringValue(HKLM, EnvKey, 'Path', P + Dir);
     end;
   end else begin
-    StringChangeEx(P, ';' + Dir, '', True);
-    StringChangeEx(P, Dir + ';', '', True);
-    StringChangeEx(P, Dir, '', True);
-    RegWriteExpandStringValue(HKLM, EnvKey, 'Path', P);
+    RegWriteExpandStringValue(HKLM, EnvKey, 'Path', RemoveDir(P, Dir));
   end;
 end;
 
-procedure CurStepChanged(CurStep: TSetupStep);
+// Upgrades: a running guard holds paddock.exe open, so stop it before files are replaced.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
 begin
-  if (CurStep = ssPostInstall) and WizardIsTaskSelected('addtopath') then EditPath(True);
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM paddock.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var Code: Integer;
+begin
+  if CurStep = ssPostInstall then begin
+    if WizardIsTaskSelected('addtopath') then EditPath(True);
+    // if the guard's logon task already exists (an upgrade), start it again
+    if Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN Paddock', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+      Exec(ExpandConstant('{sys}\schtasks.exe'), '/Run /TN Paddock', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

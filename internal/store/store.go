@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/brandongraff-dev/paddock/internal/event"
+	"github.com/brandongraff-dev/paddock/internal/safefs"
 )
 
 // Store is a hash-chained catch log plus a session directory.
@@ -55,7 +56,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	p := filepath.Join(dir, "catches.jsonl")
-	f, err := os.OpenFile(p, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
+	f, err := safefs.OpenFile(p, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +85,14 @@ func (s *Store) Append(c event.Catch) (event.Catch, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	f, err := os.OpenFile(s.path, os.O_CREATE|os.O_RDWR|os.O_APPEND, 0o600)
+	// Cross-process lock: the daemon and the CLI may both append, and two
+	// writers must not both extend the same tail hash.
+	lk, err := safefs.WaitLock(s.path + ".lock")
+	if err != nil {
+		return c, err
+	}
+	defer lk.Unlock()
+	f, err := safefs.OpenFile(s.path, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		return c, err
 	}
@@ -107,6 +115,9 @@ func (s *Store) Append(c event.Catch) (event.Catch, error) {
 				return c, err
 			}
 		}
+	}
+	if _, err := f.Seek(0, io.SeekEnd); err != nil {
+		return c, err
 	}
 	prev := ""
 	if lines := bytes.Split(bytes.TrimRight(data, "\n"), []byte("\n")); len(lines) > 0 && len(lines[len(lines)-1]) > 0 {
@@ -149,7 +160,7 @@ func (s *Store) Append(c event.Catch) (event.Catch, error) {
 // trailing line (a crash mid-write) is ignored; any other bad line is an error
 // naming its line number.
 func (s *Store) readAll() ([]event.Catch, error) {
-	data, err := os.ReadFile(s.path)
+	data, err := safefs.ReadFile(s.path)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +213,7 @@ func (s *Store) Get(id string) (event.Catch, bool, error) {
 // Verify walks the chain and returns the number of valid entries. The error
 // names the first broken line.
 func (s *Store) Verify() (int, error) {
-	data, err := os.ReadFile(s.path)
+	data, err := safefs.ReadFile(s.path)
 	if err != nil {
 		return 0, err
 	}
@@ -293,7 +304,42 @@ func (s *Store) SaveSession(se event.Session) error {
 	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), s.sessionPath(se.ID))
+	if err := os.Rename(tmp.Name(), s.sessionPath(se.ID)); err != nil {
+		return err
+	}
+	s.pruneSessions()
+	return nil
+}
+
+// MaxSessions caps how many recorded sessions are kept; the oldest go first.
+// Anything on localhost can open fake-world connections, so this bounds disk use.
+const MaxSessions = 200
+
+func (s *Store) pruneSessions() {
+	ents, err := os.ReadDir(filepath.Join(s.dir, "sessions"))
+	if err != nil || len(ents) <= MaxSessions {
+		return
+	}
+	type fm struct {
+		name string
+		mod  time.Time
+	}
+	var fs []fm
+	for _, e := range ents {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			fs = append(fs, fm{e.Name(), fi.ModTime()})
+		}
+	}
+	if len(fs) <= MaxSessions {
+		return
+	}
+	sort.Slice(fs, func(i, j int) bool { return fs[i].mod.Before(fs[j].mod) })
+	for _, f := range fs[:len(fs)-MaxSessions] {
+		_ = os.Remove(filepath.Join(s.dir, "sessions", f.name))
+	}
 }
 
 // GetSession loads one session including frames.
@@ -301,7 +347,7 @@ func (s *Store) GetSession(id string) (event.Session, bool, error) {
 	if !validID(id) {
 		return event.Session{}, false, nil
 	}
-	b, err := os.ReadFile(s.sessionPath(id))
+	b, err := safefs.ReadFile(s.sessionPath(id))
 	if errors.Is(err, os.ErrNotExist) {
 		return event.Session{}, false, nil
 	}
@@ -390,7 +436,12 @@ type VerifyResult struct {
 }
 
 // Export writes an evidence bundle for the catch with the given ID.
-func (s *Store) Export(id string, w io.Writer) error {
+func (s *Store) Export(id string, w io.Writer) error { return s.ExportWith(id, w, nil) }
+
+// ExportWith is Export with an optional redactor applied to every free-text
+// field (paths, command lines, summaries, recorded frames). Hash fields are
+// left alone; the bundle's integrity statement is about the stored log.
+func (s *Store) ExportWith(id string, w io.Writer, redact func(string) string) error {
 	all, err := s.readAll()
 	if err != nil {
 		return err
@@ -424,17 +475,56 @@ func (s *Store) Export(id string, w io.Writer) error {
 		}
 	}
 	b.Report = report(c)
+	if redact != nil {
+		b.Catch, b.Chain, b.Sessions, b.Report = redactBundle(b.Catch, b.Sessions, b.Report, redact)
+	}
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(b)
 }
 
-// report is a factual blurb suitable for a package registry security contact.
+func redactProcs(ps []event.Proc, r func(string) string) []event.Proc {
+	out := make([]event.Proc, len(ps))
+	for i, p := range ps {
+		p.Name, p.Exe, p.User = r(p.Name), r(p.Exe), r(p.User)
+		var cl []string
+		for _, a := range p.Cmdline {
+			cl = append(cl, r(a))
+		}
+		p.Cmdline = cl
+		out[i] = p
+	}
+	return out
+}
+
+func redactBundle(c event.Catch, ss []event.Session, rep string, r func(string) string) (event.Catch, []event.Proc, []event.Session, string) {
+	c.Chain = redactProcs(c.Chain, r)
+	c.DecoyPath, c.Summary, c.Package = r(c.DecoyPath), r(c.Summary), r(c.Package)
+	out := make([]event.Session, len(ss))
+	for i, se := range ss {
+		se.Remote = r(se.Remote)
+		fr := make([]event.Frame, len(se.Frames))
+		for j, f := range se.Frames {
+			f.Data = r(f.Data)
+			fr[j] = f
+		}
+		se.Frames = fr
+		out[i] = se
+	}
+	return c, c.Chain, out, r(rep)
+}
+
+// report is a factual blurb suitable for a package registry or security
+// contact. It says only what was observed.
 func report(c event.Catch) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "Subject: Possible malicious behavior observed in a package install\n\n")
-	fmt.Fprintf(&sb, "Hello security team,\n\n")
-	fmt.Fprintf(&sb, "At %s UTC, Paddock (an open-source decoy-credential monitor) recorded that a process read a decoy %s credential file. The file is a fake that no legitimate tool opens.\n\n",
+	subject := "Unexpected read of a decoy credential file"
+	if c.Package != "" {
+		subject = "Possible malicious behavior observed in a package install"
+	}
+	fmt.Fprintf(&sb, "Subject: %s\n\n", subject)
+	fmt.Fprintf(&sb, "Hello,\n\n")
+	fmt.Fprintf(&sb, "At %s UTC, Paddock (an open-source decoy-credential monitor) recorded that a process read a decoy %s credential file. The file is a fake that normal tools are not expected to open, but backup, indexing and antivirus tools sometimes do, so this alone is not proof of malice.\n\n",
 		c.Time.UTC().Format("2006-01-02 15:04:05"), c.DecoyKind)
 	if c.Package != "" {
 		fmt.Fprintf(&sb, "Package-manager command associated with the process: %s\n", c.Package)
@@ -449,13 +539,22 @@ func report(c event.Catch) string {
 			if len(p.Cmdline) > 0 {
 				cmd = strings.Join(p.Cmdline, " ")
 			}
+			if r := []rune(cmd); len(r) > 300 {
+				cmd = string(r[:300]) + "..."
+			}
 			fmt.Fprintf(&sb, "  - pid %d: %s\n", p.PID, cmd)
 		}
+	} else {
+		sb.WriteString("The reading process could not be identified (it exited before it could be read, or Paddock had no admin rights).\n")
 	}
 	fmt.Fprintf(&sb, "\nCatch ID: %s\nEntry hash: %s\n", c.ID, c.Hash)
 	if c.Simulated {
 		sb.WriteString("\nNote: this catch was generated by a simulated test (paddock test), not by a real process.\n")
 	}
-	sb.WriteString("\nThis is an observation only; Paddock has not analyzed the package itself. The attached evidence bundle contains the full record and its hash chain. Please review the package.\n")
+	sb.WriteString("\nThis is an observation only; Paddock has not analyzed any software. The attached evidence bundle contains the full record and its hash chain.")
+	if c.Package != "" {
+		sb.WriteString(" Please review the package.")
+	}
+	sb.WriteString("\n")
 	return sb.String()
 }

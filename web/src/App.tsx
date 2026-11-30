@@ -23,7 +23,7 @@ const STEPS: [string, string, string][] = [
   ["01", "Arm.", "Plant decoy keys where thieves look."],
   ["02", "Bite.", "Anything that reads one trips the wire."],
   ["03", "Name.", "The process, its parents, its command line."],
-  ["04", "Catch.", "Soon: a fake localhost that records what it does next."],
+  ["04", "Catch.", "A fake localhost lets it keep robbing while Paddock records every move."],
 ];
 
 const SAFE = ["creates only", "never valid", "no telemetry", "local only", "clean disarm"];

@@ -35,3 +35,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: shellcheck scripts/install.sh
+      - name: site installers match scripts/
+        run: |
+          diff scripts/install.sh site/install.sh
+          diff scripts/install.ps1 site/install.ps1
+      - name: install.ps1 parses
+        shell: pwsh
+        run: |
+          $e = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("scripts/install.ps1", [ref]$null, [ref]$e)
+          if ($e) { $e; exit 1 }

@@ -19,6 +19,7 @@ import (
 
 	"github.com/brandongraff-dev/paddock/internal/config"
 	"github.com/brandongraff-dev/paddock/internal/event"
+	"github.com/brandongraff-dev/paddock/internal/hidewin"
 )
 
 // Marker is the argv[1] of the simulated thief; the daemon flags catches whose
@@ -61,9 +62,6 @@ func isHelper(d event.Decoy) bool {
 	return strings.HasPrefix(filepath.Base(d.Path), "helper-") || strings.HasPrefix(d.ID, "helper-")
 }
 
-// quote single-quotes s for a POSIX shell.
-func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
-
 // Run launches the fake thief against a decoy and waits for it.
 func Run(ctx context.Context, m event.Manifest, w io.Writer) error {
 	d, ok := pick(m)
@@ -76,13 +74,10 @@ func Run(ctx context.Context, m event.Manifest, w io.Writer) error {
 	}
 	fmt.Fprintln(w, "Releasing a very suspicious package... it is sniffing around the stable...")
 
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/c", self, Marker, d.Path)
-	} else {
-		script := quote(self) + " " + Marker + " " + quote(d.Path)
-		cmd = exec.CommandContext(ctx, "sh", "-c", script)
-	}
+	// No shell: quoting through cmd.exe or sh breaks on paths with spaces or
+	// metacharacters, and the thief only needs to be a distinct process.
+	cmd := exec.CommandContext(ctx, self, Marker, d.Path)
+	hidewin.Hide(cmd)
 	out, err := cmd.CombinedOutput()
 	if len(out) > 0 {
 		fmt.Fprint(w, string(out))
@@ -92,6 +87,16 @@ func Run(ctx context.Context, m event.Manifest, w io.Writer) error {
 	}
 	fmt.Fprintln(w, "The thief has bolted. Check your catches.")
 	return nil
+}
+
+// linger is how long the thief stays alive after reading. Windows can only
+// name a process it can still see, and its watcher polls about once a second,
+// so the thief stays longer there.
+func linger() time.Duration {
+	if runtime.GOOS == "windows" {
+		return 3 * time.Second
+	}
+	return 400 * time.Millisecond
 }
 
 // Thief is the child's entry point. It reads exactly one manifest decoy and
@@ -131,6 +136,6 @@ func Thief(path string) int {
 	}
 	fmt.Println("definitely not stealing anything. just admiring the horses.")
 	// Linger briefly so the watcher can name this process before it exits.
-	time.Sleep(400 * time.Millisecond)
+	time.Sleep(linger())
 	return 0
 }

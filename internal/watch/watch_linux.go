@@ -87,6 +87,9 @@ var errUnavailable = errors.New("backend unavailable")
 
 const fanMetaLen = 24 // sizeof(struct fanotify_event_metadata)
 
+// fanMetaVersion is FANOTIFY_METADATA_VERSION.
+const fanMetaVersion = 3
+
 func runFanotify(ctx context.Context, paths []string, d *deduper, out chan<- event.Bite) error {
 	fd, err := unix.FanotifyInit(unix.FAN_CLASS_NOTIF|unix.FAN_CLOEXEC|unix.FAN_NONBLOCK, unix.O_RDONLY|unix.O_LARGEFILE)
 	if err != nil {
@@ -124,6 +127,10 @@ func runFanotify(ctx context.Context, paths []string, d *deduper, out chan<- eve
 			evLen := int(binary.NativeEndian.Uint32(buf[off:]))
 			if evLen < fanMetaLen || off+evLen > nr {
 				break
+			}
+			if vers, mlen := buf[off+4], int(binary.NativeEndian.Uint16(buf[off+6:])); vers != fanMetaVersion || mlen != fanMetaLen {
+				// a layout we do not know: decoding it would invent bites, so hand over to inotify
+				return fmt.Errorf("%w: unexpected fanotify metadata (version %d, length %d)", errUnavailable, vers, mlen)
 			}
 			mask := binary.NativeEndian.Uint64(buf[off+8:])
 			efd := int(int32(binary.NativeEndian.Uint32(buf[off+16:])))

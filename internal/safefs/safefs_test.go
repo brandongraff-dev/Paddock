@@ -42,3 +42,20 @@ func TestWriteReadRoundTrip(t *testing.T) {
 		t.Fatal(b, err)
 	}
 }
+
+func TestLock(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "l")
+	a, err := TryLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := TryLock(p); err != ErrLocked {
+		t.Fatalf("second lock: %v", err)
+	}
+	a.Unlock()
+	b, err := TryLock(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Unlock()
+}

@@ -51,7 +51,7 @@ func cmdDemo(e *env, args []string) int {
 		fmt.Fprintln(e.out)
 	}
 	notify.Horse(e.out, "calm")
-	fmt.Fprint(e.out, "\n(demo: a throwaway sandbox. Nothing real is touched.)\n\n")
+	fmt.Fprint(e.out, "\n(demo: a throwaway sandbox. Nothing real is touched, and the thief below is a script, not a real package.)\n\n")
 	pause(1500 * time.Millisecond)
 
 	type_("paddock arm")

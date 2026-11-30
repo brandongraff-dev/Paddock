@@ -136,6 +136,15 @@
     });
   }
 
+  // learningLeft: "5h 12m" while learning mode is on, else "".
+  function learningLeft(st) {
+    var t = st && st.learning_until ? Date.parse(st.learning_until) : 0;
+    var ms = t - Date.now();
+    if (!(ms > 0)) return '';
+    var m = Math.round(ms / 60000);
+    return m >= 60 ? Math.floor(m / 60) + 'h ' + (m % 60) + 'm' : m + 'm';
+  }
+
   function hero(st, catches) {
     var real = catches.filter(function (c) { return !c.learning; });
     var c = real[0];
@@ -155,9 +164,19 @@
         h('p', { text: 'No decoys are planted yet. Plant some bait and let thieves walk right into it.' }),
         h('div', { class: 'row' }, cmdBox('paddock arm'))));
     }
+    var quietReads = catches.filter(function (c) { return c.learning; });
+    if (quietReads.length) {
+      var left = learningLeft(st);
+      return h('section', { class: 'hero' }, img, h('div', null,
+        h('p', { class: 'eyebrow', text: left ? 'Learning mode · ' + left + ' left' : 'Learning finished' }),
+        h('h1', { text: quietReads.length + (quietReads.length === 1 ? ' read' : ' reads') + ' logged quietly.' }),
+        h('p', { text: 'Something opened your decoys while Paddock was still learning what is normal. Most are probably your own tools, but a thief would look the same: review them below. High-severity reads still alert during learning.' }),
+        h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/catch/' + encodeURIComponent(quietReads[0].id), text: 'Review the latest' }))));
+    }
+    var lleft = learningLeft(st);
     return h('section', { class: 'hero' }, img, h('div', null,
-      h('p', { class: 'eyebrow', text: 'All quiet' }), h('h1', { text: 'The paddock is quiet.' }),
-      h('p', { text: 'Your decoys are out and nobody has touched them. Want to see what a catch looks like?' }),
+      h('p', { class: 'eyebrow', text: lleft ? 'All quiet · learning mode, ' + lleft + ' left' : 'All quiet' }), h('h1', { text: 'The paddock is quiet.' }),
+      h('p', { text: lleft ? 'Your decoys are out and nobody has touched them yet. For now Paddock only alerts on high-severity reads; routine ones are logged quietly. Want to see what a catch looks like?' : 'Your decoys are out and nobody has touched them. Want to see what a catch looks like?' }),
       h('div', { class: 'row' }, cmdBox('paddock test'))));
   }
 

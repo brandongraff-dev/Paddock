@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/brandongraff-dev/paddock/internal/hidewin"
 )
 
 // ErrRateLimited is returned by Desktop when called again within 3 seconds.
@@ -31,7 +33,9 @@ var (
 		if err != nil {
 			return fmt.Errorf("notify: %s not found: %w", name, err)
 		}
-		return exec.CommandContext(ctx, path, args...).Run()
+		c := exec.CommandContext(ctx, path, args...)
+		hidewin.Hide(c)
+		return c.Run()
 	}
 )
 
@@ -39,7 +43,11 @@ var (
 // about 3 seconds, never panics, and returns a descriptive error when the
 // platform's notifier is missing. At most one notification per 3 seconds is
 // shown; extras return ErrRateLimited.
-func Desktop(title, body string) (err error) {
+func Desktop(title, body string) error { return DesktopLevel(title, body, true) }
+
+// DesktopLevel is Desktop with a choice of urgency: critical toasts stay on
+// screen until dismissed (Linux), normal ones fade like any other.
+func DesktopLevel(title, body string, critical bool) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("notify: desktop notification panicked: %v", r)
@@ -55,14 +63,21 @@ func Desktop(title, body string) (err error) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), desktopTimeout)
 	defer cancel()
-	return desktopOn(ctx, runtime.GOOS, title, body)
+	return desktopOnU(ctx, runtime.GOOS, title, body, critical)
 }
 
 func desktopOn(ctx context.Context, goos, title, body string) error {
+	return desktopOnU(ctx, goos, title, body, true)
+}
+
+func desktopOnU(ctx context.Context, goos, title, body string, critical bool) error {
 	title, body = clean(title, 100), clean(body, 400)
 	switch goos {
 	case "linux", "freebsd", "openbsd", "netbsd":
 		name, args := linuxArgs(title, body)
+		if !critical {
+			args[1] = "--urgency=normal"
+		}
 		return runCmd(ctx, name, args...)
 	case "darwin":
 		name, args := macArgs(title, body)
@@ -92,6 +107,9 @@ func clean(s string, max int) string {
 		}
 		if r < 0x20 || r == 0x7f || (r >= 0x80 && r < 0xa0) {
 			r = ' '
+		}
+		if isBidi(r) {
+			continue
 		}
 		b.WriteRune(r)
 		n++
@@ -158,4 +176,10 @@ func winToastArgs(title, body string) (string, []string) {
 
 func winMsgArgs(title, body string) (string, []string) {
 	return "msg.exe", []string{"*", "/TIME:10", title + ": " + body}
+}
+
+// isBidi reports Unicode bidirectional formatting characters, which let a
+// process name or command line render reversed and spoof what a card says.
+func isBidi(r rune) bool {
+	return (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x200e || r == 0x200f || r == 0x061c
 }

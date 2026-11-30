@@ -1,7 +1,9 @@
 package daemon
 
 import (
+	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -45,6 +47,7 @@ func setup(cfg config.Config) (*Pipeline, *memStore, *[]event.Catch) {
 			101: {{PID: 101, Name: "mds"}, {PID: 1, Name: "launchd"}},
 			102: {{PID: 102, Name: "paddock", Cmdline: []string{"paddock", sim.Marker, "/x"}}, {PID: 80, Name: "sh"}},
 			103: {{PID: 103, Name: "rsync"}, {PID: 80, Name: "zsh"}},
+			104: {{PID: 104, Name: "grep", Cmdline: []string{"grep", "-r", "x"}}, {PID: 80, Name: "zsh"}},
 		},
 		Store:  ms,
 		Config: func() config.Config { return cfg },
@@ -103,12 +106,12 @@ func TestIgnoreListBuiltinAndUser(t *testing.T) {
 func TestLearningMode(t *testing.T) {
 	cfg := config.Config{LearningUntil: time.Now().Add(time.Hour)}
 	p, ms, alerts := setup(cfg)
-	c, ok := p.Handle(bite(100))
+	c, ok := p.Handle(bite(104))
 	if !ok || !c.Learning || len(*alerts) != 0 || len(ms.catches) != 1 {
 		t.Fatalf("learning catch must be stored quietly: %+v alerts=%d", c, len(*alerts))
 	}
 	s := Suggestions(ms.catches, NewIgnore(nil))
-	if len(s) != 1 || s[0].Name != "node" {
+	if len(s) != 1 || s[0].Name != "grep" {
 		t.Fatalf("suggestions: %+v", s)
 	}
 }
@@ -116,6 +119,7 @@ func TestLearningMode(t *testing.T) {
 func TestSimulatedAlwaysAlerts(t *testing.T) {
 	cfg := config.Config{LearningUntil: time.Now().Add(time.Hour)}
 	p, _, alerts := setup(cfg)
+	p.SimWindow = func() bool { return true }
 	c, ok := p.Handle(bite(102))
 	if !ok || !c.Simulated || c.Learning || len(*alerts) != 1 {
 		t.Fatalf("%+v alerts=%d", c, len(*alerts))
@@ -153,6 +157,7 @@ func TestLinkSession(t *testing.T) {
 	}
 	// simulated catches never own sessions
 	p2, ms2, _ := setup(config.Config{})
+	p2.SimWindow = func() bool { return true }
 	p2.Handle(bite(102))
 	p2.LinkSession(event.Session{ID: "s", Started: time.Now()})
 	if ms2.sessions[0].CatchID != "" {
@@ -204,6 +209,7 @@ func TestSelfReadsDropped(t *testing.T) {
 	if _, ok := p.Handle(bite(200)); ok || len(ms.catches) != 0 {
 		t.Fatal("paddock status/doctor reading decoys is not a theft")
 	}
+	p.SimWindow = func() bool { return true }
 	p.Attr = fakeAttr{201: {{PID: 201, Name: "paddock", Exe: self, Cmdline: []string{"paddock", sim.Marker, "/x"}}}}
 	if _, ok := p.Handle(bite(201)); !ok {
 		t.Fatal("the simulated thief is the same binary and must be caught")
@@ -212,6 +218,7 @@ func TestSelfReadsDropped(t *testing.T) {
 
 func TestSimulatedViaShellParent(t *testing.T) {
 	p, _, _ := setup(config.Config{})
+	p.SimWindow = func() bool { return true }
 	p.Attr = fakeAttr{300: {{PID: 300, Name: "paddock"}, {PID: 299, Name: "sh", Cmdline: []string{"sh", "-c", "'/x/paddock' " + sim.Marker + " '/p'"}}}}
 	if c, ok := p.Handle(bite(300)); !ok || !c.Simulated {
 		t.Fatalf("%+v", c)
@@ -229,7 +236,106 @@ func TestQuietSelf(t *testing.T) {
 		t.Fatal("other pids still count")
 	}
 	done()
-	if quietPID() != 0 {
+	if _, active := quietPID(); active {
 		t.Fatal("window should be closed")
+	}
+}
+
+func TestQuietSelfCoversPIDZeroBitesAndIsCapped(t *testing.T) {
+	t.Setenv("PADDOCK_HOME", t.TempDir())
+	p, ms, _ := setup(config.Config{})
+	done := QuietSelf()
+	if _, ok := p.Handle(bite(0)); ok || len(ms.catches) != 0 {
+		t.Fatal("a PID-less bite inside the self-read window is paddock reading its own decoys")
+	}
+	done()
+	// a hostile process writes a far-future expiry; the file's age still caps it
+	f := filepath.Join(os.Getenv("PADDOCK_HOME"), selfName)
+	os.WriteFile(f, []byte(fmt.Sprintf("%d %d", os.Getpid(), time.Now().Add(100*time.Hour).UnixNano())), 0o600)
+	old := time.Now().Add(-time.Minute)
+	os.Chtimes(f, old, old)
+	if _, active := quietPID(); active {
+		t.Fatal("a stale self-read file must not silence bites")
+	}
+	if _, ok := p.Handle(bite(0)); !ok {
+		t.Fatal("bite should count once the window is stale")
+	}
+}
+
+func TestMarkerSubstringNeedsTestWindow(t *testing.T) {
+	p, _, _ := setup(config.Config{})
+	p.Attr = fakeAttr{400: {{PID: 400, Name: "sh", Cmdline: []string{"sh", "-c", "x=" + sim.Marker + "; cat ~/.ssh/id"}}, {PID: 80, Name: "zsh"}}}
+	c, ok := p.Handle(bite(400))
+	if !ok || c.Simulated {
+		t.Fatalf("a thief mentioning the marker must stay a real catch: %+v", c)
+	}
+}
+
+func TestStalePIDFileNeverKillsStranger(t *testing.T) {
+	t.Setenv("PADDOCK_HOME", t.TempDir())
+	os.WriteFile(PIDFile(), []byte(fmt.Sprint(os.Getppid())), 0o600) // a live, unrelated process
+	if _, ok := Running(); ok {
+		t.Fatal("no daemon holds the lock, so nothing is running")
+	}
+	if err := Stop(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLearningStillAlertsOnHighWithChain(t *testing.T) {
+	p, ms, alerts := setup(config.Config{LearningUntil: time.Now().Add(time.Hour)})
+	if _, ok := p.Handle(bite(100)); !ok || len(*alerts) != 1 || !ms.catches[0].Learning {
+		t.Fatalf("a high-severity read during learning must alert (alerts=%d)", len(*alerts))
+	}
+	if _, ok := p.Handle(bite(0)); !ok || len(*alerts) != 1 {
+		t.Fatal("an unnamed read during learning stays quiet")
+	}
+}
+
+func TestLearningCapBeatsEditedConfig(t *testing.T) {
+	p, ms, _ := setup(config.Config{LearningUntil: time.Now().Add(1000 * time.Hour)})
+	p.LearningCap = time.Now().Add(-time.Minute)
+	p.Handle(bite(100))
+	if ms.catches[0].Learning {
+		t.Fatal("learning must not outlive the daemon's own cap")
+	}
+}
+
+func TestAlertsCoalescePerProcess(t *testing.T) {
+	p, ms, alerts := setup(config.Config{})
+	for i := 0; i < 3; i++ {
+		p.Handle(bite(100))
+	}
+	if len(ms.catches) != 3 || len(*alerts) != 1 {
+		t.Fatalf("catches=%d alerts=%d", len(ms.catches), len(*alerts))
+	}
+}
+
+func TestIgnoreNeedsTrustedPath(t *testing.T) {
+	i := NewIgnore(nil)
+	if !i.MatchProc(event.Proc{Name: "updatedb", Exe: "/usr/bin/updatedb"}) {
+		t.Fatal("the real updatedb is ignored")
+	}
+	if i.MatchProc(event.Proc{Name: "updatedb", Exe: "/home/bob/.cache/updatedb"}) {
+		t.Fatal("a renamed binary in a user dir is not updatedb")
+	}
+	if !IsInterpreter("node") || !IsInterpreter("python3.11") || IsInterpreter("clamscan") {
+		t.Fatal("interpreter detection")
+	}
+}
+
+func TestKeyEnvAndWebhookBudget(t *testing.T) {
+	if !validKeyEnv("ANTHROPIC_API_KEY") || validKeyEnv("AWS_SECRET_ACCESS_KEY") || validKeyEnv("HOME") || validKeyEnv("") {
+		t.Fatal("key env allow-list")
+	}
+	now := time.Now().Add(1000 * time.Hour)
+	n := 0
+	for i := 0; i < 30; i++ {
+		if hookSlot(now) {
+			n++
+		}
+	}
+	if n != maxWebhooksPerMinute {
+		t.Fatalf("webhook slots = %d", n)
 	}
 }

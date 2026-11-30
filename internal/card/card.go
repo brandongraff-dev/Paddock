@@ -58,6 +58,12 @@ func replaceFold(s, old, repl string) string {
 }
 
 func esc(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x200e || r == 0x200f || r == 0x061c {
+			return -1 // bidi overrides can make a spoofed name render reversed
+		}
+		return r
+	}, s)
 	var b bytes.Buffer
 	_ = xml.EscapeText(&b, []byte(s))
 	return b.String()
@@ -135,7 +141,11 @@ func SVG(c event.Catch, o Options) string {
 	const sans = `Inter, 'Segoe UI', Helvetica, Arial, sans-serif`
 	const serif = `Newsreader, Georgia, 'Times New Roman', serif`
 	const mono = `'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace`
-	w(`<g transform="rotate(-3 640 130)"><text x="260" y="170" font-family="%s" font-size="140" font-weight="800" fill="#e67350" letter-spacing="6" stroke="#e67350" stroke-width="2">CAUGHT</text></g>`, serif)
+	head, headFill := "CAUGHT", "#e67350"
+	if c.Simulated { // a cropped screenshot must never pass as a real catch
+		head, headFill = "DRILL", "#7d7468"
+	}
+	w(`<g transform="rotate(-3 640 130)"><text x="260" y="170" font-family="%s" font-size="140" font-weight="800" fill="%s" letter-spacing="6" stroke="%s" stroke-width="2">%s</text></g>`, serif, headFill, headFill, head)
 	w(`<text x="264" y="214" font-family="%s" font-size="26" fill="#9fc2d8">a process read a decoy credential</text>`, serif)
 
 	// meta row: kind, severity, simulated

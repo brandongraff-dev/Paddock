@@ -2,6 +2,8 @@ package svc
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -37,9 +39,9 @@ func TestPlans(t *testing.T) {
 	}
 	w, _ := PlanInstall("windows", spec)
 	c := strings.Join(w[0].Cmd, " ")
-	for _, want := range []string{"/SC ONLOGON", "/RL HIGHEST", "/TN Paddock", `--paddock-home "/home/a/.paddock"`, `--paddock-userhome "/home/a" daemon`} {
+	for _, want := range []string{"-RunLevel Highest", "-AtLogOn", "'Paddock'", "-ExecutionTimeLimit ([TimeSpan]::Zero)", "-AllowStartIfOnBatteries", "-DontStopIfGoingOnBatteries", "-RestartCount", `--paddock-home "/home/a/.paddock"`, `--paddock-userhome "/home/a" daemon`} {
 		if !strings.Contains(c, want) {
-			t.Errorf("schtasks missing %q: %s", want, c)
+			t.Errorf("task script missing %q: %s", want, c)
 		}
 	}
 	if _, err := PlanInstall("plan9", spec); err != ErrNoManager {
@@ -59,5 +61,48 @@ func TestDryRunChangesNothing(t *testing.T) {
 	}
 	if !strings.Contains(b.String(), "dry run") {
 		t.Fatal(b.String())
+	}
+}
+
+func TestUnitEscapesSpecifiersAndIsSandboxed(t *testing.T) {
+	u := RenderUnit(Spec{Exe: "/opt/100%/pad", Home: "/home/$USER/.paddock"})
+	for _, w := range []string{`"/opt/100%%/pad"`, `/home/$$USER/.paddock`, "ProtectSystem=strict", "ProtectHome=read-only", "PrivateTmp=yes", "CapabilityBoundingSet=", `ReadWritePaths="/home/$$USER/.paddock"`} {
+		if !strings.Contains(u, w) {
+			t.Errorf("unit missing %q:\n%s", w, u)
+		}
+	}
+}
+
+func TestMacLogIsNotInUserDir(t *testing.T) {
+	st, _ := PlanInstall("darwin", Spec{Exe: "/x", Home: "/Users/a/.paddock"})
+	if !strings.Contains(st[0].Content, "/var/log/paddock.log") || strings.Contains(st[0].Content, "/Users/a/.paddock/daemon.log") {
+		t.Fatal(st[0].Content)
+	}
+	if !strings.Contains(strings.Join(st[1].Cmd, " "), "bootout") || !st[1].Optional {
+		t.Fatal("re-install must unload an old copy first")
+	}
+}
+
+func TestUserWritableBinaryIsNotTrusted(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "paddock") // /tmp is world-writable
+	os.WriteFile(exe, []byte("x"), 0o755)
+	if protectedPath(exe) {
+		t.Fatal("a binary under a user-writable directory must not run as admin")
+	}
+}
+
+func TestCopyProtected(t *testing.T) {
+	d := t.TempDir()
+	src, dst := filepath.Join(d, "src"), filepath.Join(d, "lib", "paddock")
+	os.WriteFile(src, []byte("binary"), 0o700)
+	if err := copyProtected(src, dst); err != nil {
+		t.Fatal(err)
+	}
+	fi, err := os.Stat(dst)
+	if err != nil || fi.Mode().Perm() != 0o755 {
+		t.Fatal(fi, err)
+	}
+	if b, _ := os.ReadFile(dst); string(b) != "binary" {
+		t.Fatal("content")
 	}
 }

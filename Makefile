@@ -7,7 +7,7 @@ PKG     := ./cmd/paddock
 TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 GOEXE   := $(shell go env GOEXE)
 
-.PHONY: help build build-all archives checksums test vet fmt-check clean site run-test
+.PHONY: help build build-all archives aliases checksums test vet fmt-check clean site run-test
 help:
 	@echo "build build-all archives checksums test vet fmt-check clean site run-test"
 
@@ -53,8 +53,16 @@ fmt-check:
 clean:
 	rm -rf $(DIST)
 
+# The site serves the installers at /install.sh and /install.ps1: keep its copies in sync.
 site:
-	@echo "nothing to build: the site lives elsewhere (openpaddock.dev)"
+	cp scripts/install.sh scripts/install.ps1 site/
+
+# Stable, unversioned names for the website's "latest" download links
+# (GitHub's releases/latest/download/<name> needs an exact asset name).
+aliases:
+	@set -e; cd $(DIST); for f in paddock_*_*_*.tar.gz paddock_*_*_*.zip; do \
+	  [ -f "$$f" ] || continue; a=$$(echo "$$f" | sed -E 's/^paddock_[^_]+_/paddock_/'); cp "$$f" "$$a"; done; \
+	for f in Paddock-Setup-*.exe; do [ -f "$$f" ] && cp "$$f" Paddock-Setup.exe || true; done
 
 # Build, then run the self-test against a throwaway home so nothing real is touched.
 run-test: build

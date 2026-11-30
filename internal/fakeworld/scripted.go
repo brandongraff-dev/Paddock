@@ -193,12 +193,18 @@ func tokenize(st *State, s string) []string {
 		}
 	}
 	flush()
+	budget := 4 * maxEnvValue // whole command, after expansion
 	for i, t := range toks {
-		if strings.Contains(t, "$") {
-			toks[i] = varRe.ReplaceAllStringFunc(t, func(m string) string {
-				return st.Env[varRe.FindStringSubmatch(m)[1]]
-			})
+		if budget <= 0 {
+			toks[i] = ""
+			continue
 		}
+		if strings.Contains(t, "$") {
+			toks[i] = clip(varRe.ReplaceAllStringFunc(t, func(m string) string {
+				return st.Env[varRe.FindStringSubmatch(m)[1]]
+			}), maxEnvValue)
+		}
+		budget -= len(toks[i])
 	}
 	return toks
 }
@@ -337,7 +343,7 @@ func runCommand(st *State, t []string) string {
 	case "export":
 		for _, a := range args {
 			if k, v, ok := strings.Cut(a, "="); ok && k != "" {
-				st.Env[k] = v
+				st.setEnv(k, v)
 			}
 		}
 		return ""

@@ -219,7 +219,11 @@ func (s *server) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var buf bytes.Buffer
-	if err := s.d.Store.Export(c.ID, &buf); err != nil {
+	var redact func(string) string
+	if o := s.cardOptions(); o.Redact {
+		redact = func(x string) string { return card.Redact(x, o) }
+	}
+	if err := s.d.Store.ExportWith(c.ID, &buf, redact); err != nil {
 		jerr(w, 500, err.Error())
 		return
 	}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"github.com/brandongraff-dev/paddock/internal/hidewin"
 	"os/exec"
 	"strings"
 	"sync"
@@ -58,6 +59,7 @@ func Describe() (string, bool, string) {
 
 func ps(script string) ([]byte, error) {
 	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
+	hidewin.Hide(cmd) // the guard has no console; every child would flash its own window
 	var buf bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	err := cmd.Run()
@@ -99,6 +101,7 @@ func (w *winWatcher) fallback(ctx context.Context, paths []string, out chan<- ev
 func wevt(query string, count int, newestFirst bool) (string, error) {
 	cmd := exec.Command("wevtutil", "qe", "Security", "/q:"+query, "/f:xml",
 		fmt.Sprintf("/c:%d", count), fmt.Sprintf("/rd:%t", newestFirst))
+	hidewin.Hide(cmd)
 	b, err := cmd.Output()
 	return string(b), err
 }

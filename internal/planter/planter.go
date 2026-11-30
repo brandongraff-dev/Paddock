@@ -19,6 +19,7 @@ import (
 
 	"github.com/brandongraff-dev/paddock/internal/config"
 	"github.com/brandongraff-dev/paddock/internal/event"
+	"github.com/brandongraff-dev/paddock/internal/safefs"
 )
 
 // Options controls what Arm plants.
@@ -35,12 +36,51 @@ func manifestPath() string { return filepath.Join(config.Home(), "manifest.json"
 // LoadManifest reads the manifest written by Arm.
 func LoadManifest() (event.Manifest, error) {
 	var m event.Manifest
-	b, err := os.ReadFile(manifestPath())
+	b, err := safefs.ReadFile(manifestPath())
 	if err != nil {
 		return m, err
 	}
-	err = json.Unmarshal(b, &m)
-	return m, err
+	if err = json.Unmarshal(b, &m); err != nil {
+		return m, err
+	}
+	if err = ValidateManifest(m, config.UserHome()); err != nil {
+		return event.Manifest{}, err
+	}
+	return m, nil
+}
+
+// under reports whether p is strictly inside dir (both cleaned, absolute).
+func under(dir, p string) bool {
+	rel, err := filepath.Rel(dir, p)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return false
+	}
+	return true
+}
+
+// ValidateManifest refuses manifests that point outside the user's home: the
+// manifest is a user-writable file, and Disarm (possibly as root) acts on it.
+func ValidateManifest(m event.Manifest, userHome string) error {
+	uh := filepath.Clean(userHome)
+	ok := func(p string) bool {
+		if p == "" || !filepath.IsAbs(p) || filepath.Clean(p) != p || strings.Contains(p, "..") {
+			return false
+		}
+		return under(uh, p)
+	}
+	for _, d := range m.Decoys {
+		if !ok(d.Path) {
+			return fmt.Errorf("manifest lists %q, which is not a path under %s; refusing to use it", d.Path, uh)
+		}
+	}
+	for _, d := range m.Dirs {
+		if !ok(d) {
+			return fmt.Errorf("manifest lists directory %q, which is not under %s; refusing to use it", d, uh)
+		}
+		// never a first-level directory of the home itself (Documents, ...) unless Paddock made it
+		_ = d
+	}
+	return nil
 }
 
 func saveManifest(m event.Manifest) error {
@@ -51,7 +91,7 @@ func saveManifest(m event.Manifest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(manifestPath(), b, 0o600)
+	return safefs.WriteFile(manifestPath(), b, 0o600)
 }
 
 // Paths returns the files worth watching (helper files excluded).
@@ -88,15 +128,42 @@ func Verify() ([]string, error) {
 }
 
 // Disarm removes exactly the files in the manifest, then the directories
-// Paddock created (only if empty), then the manifest itself.
+// Paddock created (only if empty), then the manifest itself. A decoy that was
+// changed since it was planted (for instance `aws configure` appended real
+// keys to it) is left in place.
 func Disarm() (removed []string, err error) {
+	removed, _, err = DisarmDetail()
+	return removed, err
+}
+
+// DisarmDetail is Disarm that also reports files it left alone because they
+// are no longer the decoy Paddock planted.
+func DisarmDetail() (removed, kept []string, err error) {
 	m, err := LoadManifest()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var firstErr error
 	for _, d := range m.Decoys {
 		if d.Path == "" {
+			continue
+		}
+		fi, e := os.Lstat(d.Path)
+		if errors.Is(e, os.ErrNotExist) {
+			continue
+		}
+		if e != nil {
+			if firstErr == nil {
+				firstErr = e
+			}
+			continue
+		}
+		if !fi.Mode().IsRegular() {
+			kept = append(kept, d.Path)
+			continue
+		}
+		if b, e := safefs.ReadFile(d.Path); e != nil || hashBytes(b) != d.SHA256 {
+			kept = append(kept, d.Path)
 			continue
 		}
 		switch e := os.Remove(d.Path); {
@@ -112,20 +179,23 @@ func Disarm() (removed []string, err error) {
 	dirs := append([]string(nil), m.Dirs...)
 	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
 	for _, d := range dirs {
-		_ = os.Remove(d) // fails harmlessly when not empty
+		if fi, e := os.Lstat(d); e == nil && fi.IsDir() {
+			_ = os.Remove(d) // fails harmlessly when not empty
+		}
 	}
 	if firstErr != nil {
-		return removed, firstErr // keep the manifest so disarm can be retried
+		return removed, kept, firstErr // keep the manifest so disarm can be retried
 	}
 	if e := os.Remove(manifestPath()); e != nil && !errors.Is(e, os.ErrNotExist) {
-		return removed, e
+		return removed, kept, e
 	}
-	return removed, nil
+	return removed, kept, nil
 }
 
 // plan accumulates what is created so a failure can be rolled back.
 type plan struct {
 	home  string
+	owner *owner // set when running as root on someone else's home
 	m     *event.Manifest
 	dirs  map[string]bool
 	files []string
@@ -143,6 +213,7 @@ func (p *plan) mkdirAll(dir string) error {
 		return err
 	}
 	for i := len(missing) - 1; i >= 0; i-- {
+		p.owner.give(missing[i])
 		if !p.dirs[missing[i]] {
 			p.dirs[missing[i]] = true
 			p.m.Dirs = append(p.m.Dirs, missing[i])
@@ -164,6 +235,7 @@ func (p *plan) create(path string, data []byte, perm os.FileMode) (bool, error) 
 		return false, err
 	}
 	p.files = append(p.files, path)
+	p.owner.give(path)
 	_, werr := f.Write(data)
 	if cerr := f.Close(); werr == nil {
 		werr = cerr
@@ -201,7 +273,8 @@ func (p *plan) add(kind, id, path, token, crumb string, data []byte, perm os.Fil
 	p.m.Decoys = append(p.m.Decoys, event.Decoy{
 		ID: id, Kind: kind, Path: path, SHA256: hashBytes(data), Token: token, Breadcrumb: crumb,
 	})
-	return nil
+	// keep the manifest current so a crash never leaves untracked decoys
+	return saveManifest(*p.m)
 }
 
 // Arm plants decoys and writes the manifest. If already armed, it returns the
@@ -226,7 +299,7 @@ func Arm(o Options) (event.Manifest, error) {
 		return false
 	}
 	m := event.Manifest{Version: 1, CreatedAt: time.Now().UTC(), InstallID: randHex(8), Dirs: []string{}, Decoys: []event.Decoy{}}
-	p := &plan{home: home, m: &m, dirs: map[string]bool{}}
+	p := &plan{home: home, m: &m, dirs: map[string]bool{}, owner: ownerOf(home)}
 
 	err := plant(p, o, want)
 	if err == nil {
@@ -234,6 +307,7 @@ func Arm(o Options) (event.Manifest, error) {
 	}
 	if err != nil {
 		p.rollback()
+		_ = os.Remove(manifestPath())
 		return event.Manifest{}, err
 	}
 	return m, nil
@@ -314,7 +388,7 @@ func plant(p *plan, o Options, want func(string) bool) error {
 			}
 		}
 	}
-	if want(event.KindRecovery) {
+	if want(event.KindRecovery) && !documentsSynced(home) {
 		t := randHex(6)
 		path := freePath(filepath.Join(home, "Documents"), "recovery-codes", ".txt")
 		if err := p.add(event.KindRecovery, "recovery-"+t, path, t, "", recoveryFile(t), 0o600); err != nil {
@@ -322,4 +396,21 @@ func plant(p *plan, o Options, want func(string) bool) error {
 		}
 	}
 	return nil
+}
+
+// documentsSynced reports whether ~/Documents is mirrored to the cloud
+// (OneDrive Known Folder Move, iCloud Desktop & Documents). A decoy there would
+// be uploaded, which contradicts "nothing leaves this machine", and the sync
+// client would read it constantly.
+func documentsSynced(home string) bool {
+	if m, _ := filepath.Glob(filepath.Join(home, "OneDrive*", "Documents")); len(m) > 0 {
+		return true
+	}
+	if _, err := os.Stat(filepath.Join(home, "Library", "Mobile Documents", "com~apple~CloudDocs", "Documents")); err == nil {
+		return true
+	}
+	if fi, err := os.Lstat(filepath.Join(home, "Documents")); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return true // redirected somewhere we cannot vouch for
+	}
+	return false
 }

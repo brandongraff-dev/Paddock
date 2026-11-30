@@ -22,6 +22,7 @@ import (
 
 	"github.com/brandongraff-dev/paddock/internal/config"
 	"github.com/brandongraff-dev/paddock/internal/event"
+	"github.com/brandongraff-dev/paddock/internal/safefs"
 )
 
 // Hard limits.
@@ -239,6 +240,9 @@ type recorder struct {
 	t0   time.Time
 	on   func(event.Session)
 	done bool
+
+	bytes     int
+	announced bool
 }
 
 func (w *World) newRecorder(service string, remote net.Addr) *recorder {
@@ -246,22 +250,40 @@ func (w *World) newRecorder(service string, remote net.Addr) *recorder {
 	_, _ = rand.Read(id[:])
 	r := &recorder{t0: time.Now(), on: w.o.OnSession}
 	r.s = event.Session{ID: hex.EncodeToString(id[:]), Service: service, Remote: remote.String(), Started: r.t0}
-	if r.on != nil {
-		r.on(r.s)
-	}
+	// Nothing is saved until the thief actually does something (see add):
+	// anything on localhost can open connections, and an empty connection
+	// is not evidence.
 	return r
 }
+
+// MaxSessionBytes caps what one recorded session keeps (frame payloads).
+const MaxSessionBytes = 1 << 20
 
 func (r *recorder) add(dir, data string) {
 	if data == "" {
 		return
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.done || len(r.s.Frames) >= MaxFrames {
+	if r.done || len(r.s.Frames) >= MaxFrames || r.bytes >= MaxSessionBytes {
+		r.mu.Unlock()
 		return
 	}
+	if room := MaxSessionBytes - r.bytes; len(data) > room {
+		data = data[:room]
+	}
+	r.bytes += len(data)
 	r.s.Frames = append(r.s.Frames, event.Frame{T: time.Since(r.t0).Seconds(), Dir: dir, Data: data})
+	first := !r.announced
+	r.announced = true
+	var s event.Session
+	if first && r.on != nil {
+		s = r.s
+		s.Frames = append([]event.Frame(nil), r.s.Frames...)
+	}
+	r.mu.Unlock()
+	if first && r.on != nil {
+		r.on(s) // links the session to a catch once, at its first real frame
+	}
 }
 func (r *recorder) in(d string)  { r.add("in", d) }
 func (r *recorder) out(d string) { r.add("out", d) }
@@ -273,6 +295,10 @@ func (r *recorder) finish() {
 		return
 	}
 	r.done = true
+	if !r.announced { // the connection never did anything: no session
+		r.mu.Unlock()
+		return
+	}
 	r.s.Ended = time.Now()
 	s := r.s
 	s.Frames = append([]event.Frame(nil), r.s.Frames...)
@@ -294,7 +320,7 @@ func (w *World) hostKey() (ssh.Signer, error) {
 	if p == "" {
 		p = filepath.Join(config.Home(), "fakeworld_host_key")
 	}
-	if b, err := os.ReadFile(p); err == nil {
+	if b, err := safefs.ReadFile(p); err == nil {
 		if s, err := ssh.ParsePrivateKey(b); err == nil {
 			return s, nil
 		}
@@ -309,8 +335,46 @@ func (w *World) hostKey() (ssh.Signer, error) {
 	}
 	if blk, err := ssh.MarshalPrivateKey(priv, "paddock fake world"); err == nil {
 		if os.MkdirAll(filepath.Dir(p), 0o700) == nil {
-			_ = os.WriteFile(p, pem.EncodeToMemory(blk), 0o600) // best effort; in-memory key still works
+			_ = safefs.WriteFile(p, pem.EncodeToMemory(blk), 0o600) // best effort; in-memory key still works
 		}
 	}
 	return signer, nil
+}
+
+// limitListener caps simultaneously open connections on a listener. The fake
+// world listens on loopback, which any local process or web page can reach.
+type limitListener struct {
+	net.Listener
+	sem chan struct{}
+}
+
+func newLimitListener(l net.Listener, n int) net.Listener {
+	return &limitListener{Listener: l, sem: make(chan struct{}, n)}
+}
+
+func (l *limitListener) Accept() (net.Conn, error) {
+	for {
+		c, err := l.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		select {
+		case l.sem <- struct{}{}:
+			return &limitConn{Conn: c, release: func() { <-l.sem }}, nil
+		default:
+			c.Close() // over the cap
+		}
+	}
+}
+
+type limitConn struct {
+	net.Conn
+	once    sync.Once
+	release func()
+}
+
+func (c *limitConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(c.release)
+	return err
 }
