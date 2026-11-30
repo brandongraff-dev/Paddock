@@ -32,4 +32,5 @@ placeholder code is dead-stripped). Adjust the `alt` text in `src/Catch.tsx` to 
 - `src/download.ts`: release asset names (`.../releases/latest/download/<asset>`) and the install one-liners.
 - `src/Bait.tsx`: the decoy `.env` and the "CAUGHT" slip. Everything it shows is read from the visitor's own browser and never sent anywhere.
 - `public/og.png`: 1200 x 630 social card (a capture of the hero).
-- `src/brand/`: horse, wordmark and pixel-aurora components copied from the old dashboard.
+- `src/brand/Lure.tsx`: the hero art (bait on a hairline, the chase, aurora wake, rings, the bite). `DigitHorse.tsx` is the Muybridge horse; `horseFrames.ts` its frames. `glyphs.tsx` holds the dot-matrix plate motifs; `dither.ts` the shared ramp and hashing.
+- `site/404.html` is hand-written and static; `build:site` also copies stable font files to `site/fonts/` for it.

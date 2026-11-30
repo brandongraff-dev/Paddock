@@ -7,6 +7,11 @@ import HorseMark from "./brand/HorseMark";
 export default function Catch() {
   return (
     <figure className="catch">
+      <div className="mat">
+        <i className="tk tl" aria-hidden="true" />
+        <i className="tk tr" aria-hidden="true" />
+        <i className="tk bl" aria-hidden="true" />
+        <i className="tk br" aria-hidden="true" />
       {__HAS_CATCH_PNG__ ? (
         <img
           className="catch-img"
@@ -19,7 +24,6 @@ export default function Catch() {
       ) : (
         <div className="catch-fallback" role="img" aria-label="Illustration of a Paddock catch: the process chain zsh, npm install left-padd, node read a decoy AWS credentials file. Severity critical.">
           <div className="cf-bar" aria-hidden="true">
-            <span className="plate-dots"><i /><i /><i /></span>
             <span className="mono">paddock ui / 127.0.0.1:7878</span>
             <span className="mono cf-sample">sample</span>
           </div>
@@ -54,7 +58,8 @@ export default function Catch() {
           </div>
         </div>
       )}
-      <figcaption className="mono">Fig. 2. A catch: who, what they took, how bad.</figcaption>
+      </div>
+      <figcaption className="mono">A catch: who, what they took, how bad.</figcaption>
     </figure>
   );
 }

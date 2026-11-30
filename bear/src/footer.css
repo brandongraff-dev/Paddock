@@ -1,0 +1,19 @@
+/* ---- footer demo / reusable footer ----
+   Tweak with CSS variables on .bear-footer:
+   --bear-bg (page background the strip fades into), --bear-h (strip height), --bear-fg (text) */
+:root{--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;--mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.bear-footer{--bear-bg:#0b0a09;--bear-h:420px;--bear-fg:#ece6da;--bs-bg:var(--bear-bg);background:var(--bear-bg);color:var(--bear-fg);position:relative}
+.bear-footer__strip{position:relative;width:100%;height:var(--bear-h);--bs-cap-bottom:20%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%);mask-image:linear-gradient(to bottom,transparent 0,#000 38%,#000 90%,transparent 100%)}
+.bear-footer__strip.bs{background:transparent}
+.bear-footer__row{display:flex;flex-wrap:wrap;gap:10px 28px;justify-content:space-between;align-items:baseline;max-width:1120px;margin:0 auto;padding:6px 24px 34px;font:400 12px/1.5 var(--mono);letter-spacing:.03em;color:rgba(236,230,218,.55)}
+.bear-footer__row nav{display:flex;flex-wrap:wrap;gap:6px 22px}
+.bear-footer__row a{color:rgba(236,230,218,.72);text-decoration:none;border-bottom:1px solid rgba(236,230,218,.18);padding-bottom:1px;transition:color .2s ease,border-color .2s ease}
+.bear-footer__row a:hover{color:var(--bear-fg);border-color:rgba(236,230,218,.6)}
+.bear-footer__row a:focus-visible{outline:2px solid var(--bear-fg);outline-offset:3px;border-radius:2px}
+.bear-footer__row p{margin:0}
+@media (max-width:700px){.bear-footer{--bear-h:320px}.bear-footer__row{flex-direction:column;align-items:flex-start;padding:4px 20px 28px}}
+/* demo page only */
+.demo-body{margin:0;background:#0b0a09;color:#ece6da}
+.demo-body main{max-width:720px;margin:0 auto;padding:96px 24px 40px;font:400 18px/1.6 var(--serif);color:rgba(236,230,218,.8)}
+.demo-body main h1{font-weight:400;font-size:30px;margin:0 0 14px}

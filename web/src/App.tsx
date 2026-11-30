@@ -1,10 +1,8 @@
-import { Fragment } from "react";
-import DigitHorse from "./brand/DigitHorse";
+import { Component, useRef, type ReactNode } from "react";
 import HorseMark from "./brand/HorseMark";
 import Wordmark from "./brand/Wordmark";
-import PixelField from "./brand/PixelField";
-import GallopTrail from "./brand/GallopTrail";
-import DitherRule from "./brand/DitherRule";
+import Lure from "./brand/Lure";
+import { Glyph, LureMotif, CatchMotif, type GlyphName } from "./brand/glyphs";
 import Bait from "./Bait";
 import Catch from "./Catch";
 import Download from "./Download";
@@ -19,17 +17,27 @@ const FOOTER_LINKS: [string, string][] = [
   ["License (Apache-2.0)", `${REPO}/blob/main/LICENSE`],
 ];
 
-const STEPS: [string, string, string][] = [
-  ["01", "Arm.", "Plant decoy keys where thieves look."],
-  ["02", "Bite.", "Anything that reads one trips the wire."],
-  ["03", "Name.", "The process, its parents, its command line."],
-  ["04", "Catch.", "A fake localhost lets it keep robbing while Paddock records every move."],
+const STEPS: { n: string; w: string; d: string; g: GlyphName; tag?: string }[] = [
+  { n: "01", w: "Arm.", d: "Plant decoy keys where thieves look.", g: "arm" },
+  { n: "02", w: "Bite.", d: "Anything that reads one trips the wire.", g: "bite" },
+  { n: "03", w: "Name.", d: "The process, its parents, its command line.", g: "name" },
+  { n: "04", w: "Catch.", d: "A fake localhost lets it keep robbing while Paddock records every move.", g: "catch", tag: "v2, soon" },
 ];
 
 const SAFE = ["creates only", "never valid", "no telemetry", "local only", "clean disarm"];
 
+/** If the art ever throws, the page (and the headline) still stands. */
+class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { /* the art is optional */ }
+  render() { return this.state.failed ? null : this.props.children; }
+}
+
 export default function App() {
-  const isPhone = window.matchMedia("(max-width: 720px)").matches;
+  const heroRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
   const [footRef, footIn] = useInView<HTMLDivElement>(0.35);
   const me = detect();
 
@@ -37,12 +45,12 @@ export default function App() {
     <div className="lp">
       <a className="skip" href="#main">Skip to content</a>
       <div className="lp-col">
-        <header className="lp-hero">
-          <div className="lp-sky" aria-hidden="true">
-            <PixelField className="lp-pixels" cell={6} maxDpr={1} wake={isPhone ? { x: 0.4, y: 0.62 } : { x: 0.43, y: 0.64 }} />
-          </div>
+        <header className="lp-hero" ref={heroRef}>
+          <Quiet>
+            <Lure heroRef={heroRef} navRef={navRef} textRef={textRef} />
+          </Quiet>
 
-          <nav className="lp-nav" aria-label="Primary">
+          <nav className="lp-nav" aria-label="Primary" ref={navRef}>
             <a href="#top" className="lp-brand" aria-label="Paddock, top of page">
               <HorseMark size={30} title="" />
               <Wordmark height={22} />
@@ -57,56 +65,40 @@ export default function App() {
             </div>
           </nav>
 
-          <h1 className="lp-headline" id="top">
-            <span className="l1">Leave something out.</span>
-            <span className="l2">See who</span>
-            <span className="l3">takes it.</span>
-          </h1>
-          <p className="lp-sub">
-            Paddock plants decoy credentials on your machine and names the process that touches them.
-          </p>
-
-          <div className="lp-horse" aria-hidden="true">
-            <GallopTrail className="lp-trail" />
-            <DigitHorse body={0.42} />
-          </div>
-
-          <div className="lp-hero-foot">
-            <p className="left">
-              Fake keys
-              <br />
-              in the dark.
-            </p>
-            <HorseMark size={64} className="lp-seal" title="" />
-            <p className="right">
-              Real names
-              <br />
-              when they bite.
-            </p>
+          <div className="lp-text" ref={textRef}>
+            <div className="lp-lock">
+              <h1 className="lp-head" id="top">
+                <span className="l1">Leave something out.</span>
+                <span className="l2">See who takes it.</span>
+              </h1>
+              <p className="lp-sub">
+                Paddock plants decoy credentials on your machine and names the process that touches them.
+              </p>
+            </div>
           </div>
         </header>
 
         <main id="main">
-          <section className="sec sec-bait" id="bait" aria-labelledby="bait-h">
-            <div className="sec-head">
-              <span className="eyebrow mono">Plate I</span>
+          <section className="sec pl pl-bait" id="bait" aria-labelledby="bait-h">
+            <div className="pl-head">
+              <span className="pl-num" role="img" aria-label="Plate one">I</span>
               <h2 id="bait-h">The Bait.</h2>
-              <p>
+              <p className="pl-text">
                 A believable fake secret, left in the files thieves go looking in. It opens nothing. Anything that reads it has just told you who it is.
               </p>
+              <LureMotif className="pl-motif" />
             </div>
             <Bait />
           </section>
 
-          <DitherRule className="rule" />
-
-          <section className="sec sec-catch" id="catch" aria-labelledby="catch-h">
-            <div className="sec-head">
-              <span className="eyebrow mono">Plate II</span>
+          <section className="sec pl pl-catch" id="catch" aria-labelledby="catch-h">
+            <div className="pl-head">
+              <span className="pl-num" role="img" aria-label="Plate two">II</span>
               <h2 id="catch-h">The Catch.</h2>
-              <p>
+              <p className="pl-text">
                 The moment a decoy is touched you get the process, the chain that launched it, and exactly what it took.
               </p>
+              <CatchMotif className="pl-motif" />
             </div>
             <Catch />
           </section>
@@ -114,33 +106,30 @@ export default function App() {
           <section className="sec sec-how" id="how" aria-labelledby="how-h">
             <h2 className="sr-only" id="how-h">How it works</h2>
             <ol className="how">
-              {STEPS.map(([n, w, d]) => (
-                <li key={w}>
-                  <span className="mono n">{n}</span>
-                  <b>{w}</b>
-                  <span className="d">{d}</span>
+              {STEPS.map((s) => (
+                <li key={s.w}>
+                  <Glyph name={s.g} className="how-glyph" />
+                  <span className="mono n">
+                    {s.n}
+                    {s.tag ? <em>{s.tag}</em> : null}
+                  </span>
+                  <b>{s.w}</b>
+                  <span className="d">{s.d}</span>
                 </li>
               ))}
             </ol>
           </section>
 
-          <section className="sec sec-safe" aria-label="Safe by design">
-            <p className="safe-line mono">
-              {SAFE.map((s, i) => (
-                <Fragment key={s}>
-                  <span>{s}</span>
-                  {i < SAFE.length - 1 ? <i aria-hidden="true"> &middot; </i> : null}
-                </Fragment>
-              ))}
-            </p>
-            <DitherRule className="rule" rows={6} />
-            <p className="safe-note">
-              One honest caveat: naming the process needs root (or Administrator on Windows).
-            </p>
-          </section>
-
           <section className="sec sec-dl" id="download" aria-labelledby="dl-h">
-            <h2 id="dl-h">Take it home.</h2>
+            <div className="dl-head">
+              <h2 id="dl-h">Take it home.</h2>
+              <ul className="safe mono" aria-label="Safe by design">
+                {SAFE.map((s) => (
+                  <li key={s}>{s}</li>
+                ))}
+              </ul>
+              <p className="safe-note">One honest caveat: naming the process needs root (or Administrator on Windows).</p>
+            </div>
             <Download />
           </section>
         </main>

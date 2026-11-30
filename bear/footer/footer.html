@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>paddock footer demo</title>
+<meta name="theme-color" content="#0b0a09">
+<link rel="stylesheet" href="footer.css">
+</head>
+<body class="demo-body">
+<main>
+  <h1>Page content lives up here.</h1>
+  <p>This is a self-contained demo of the footer strip. The aurora fades in from the page's near-black, and the scene settles into the page like it was always there. Click the hole in the ice, or tab to it and press Space.</p>
+</main>
+
+<footer class="bear-footer">
+  <div class="bear-footer__strip" id="bear-footer-strip"></div>
+  <div class="bear-footer__row">
+    <nav aria-label="Project links">
+      <a href="https://github.com/brandongraff-dev/Paddock">Source</a>
+      <a href="https://github.com/brandongraff-dev/Paddock/issues">Issues</a>
+      <a href="https://github.com/brandongraff-dev/Paddock/blob/main/LICENSE">License (Apache-2.0)</a>
+    </nav>
+    <p>Free. No telemetry. Made with oats.</p>
+  </div>
+</footer>
+
+<script src="footer.js"></script>
+<script>
+  mountBearFooter(document.getElementById('bear-footer-strip'), { src: '../assets/scene.webp' });
+</script>
+</body>
+</html>

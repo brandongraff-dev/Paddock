@@ -113,13 +113,19 @@ export default function Bait() {
 
   return (
     <div className={`bait${caught ? " is-caught" : ""}`}>
+      <div className="mat">
+        <i className="tk tl" aria-hidden="true" />
+        <i className="tk tr" aria-hidden="true" />
+        <i className="tk bl" aria-hidden="true" />
+        <i className="tk br" aria-hidden="true" />
       <div className="plate" ref={plateRef}>
         <div className="plate-bar">
-          <span className="plate-dots" aria-hidden="true"><i /><i /><i /></span>
           <span className="plate-file mono">~/work/api/.env</span>
-          <span className="plate-state mono" aria-hidden="true">
-            <i className="pulse" /> {caught ? "tripped" : "armed"}
-          </span>
+          {!caught && (
+            <span className="plate-state mono" aria-hidden="true">
+              <i className="pulse" /> armed
+            </span>
+          )}
         </div>
         <pre className="plate-code mono" aria-label="A decoy .env file. Touching any value trips the trap.">
           <span className="ln"><span className="gut" aria-hidden="true">1</span><span className="cm"># production. do not commit.</span></span>
@@ -152,6 +158,7 @@ export default function Bait() {
             <span>caught</span>
           </div>
         )}
+      </div>
       </div>
 
       {!caught && (

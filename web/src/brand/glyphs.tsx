@@ -21,8 +21,8 @@ function rows(src: string[]): Dot[] {
   const out: Dot[] = [];
   src.forEach((row, y) => {
     for (let x = 0; x < row.length; x++) {
-      const ch = row[x] as keyof typeof C;
-      if (ch !== (".") && C[ch]) out.push([x, y, C[ch]]);
+      const col = (C as Record<string, string>)[row[x]];
+      if (col) out.push([x, y, col]);
     }
   });
   return out;
@@ -56,7 +56,7 @@ function Lattice({ dots, w, h, className, title }: { dots: Dot[]; w: number; h: 
       focusable="false"
     >
       {dots.map(([x, y, c], i) => (
-        <rect key={i} x={x - 0.36} y={y - 0.36} width={0.72} height={0.72} fill={c} />
+        <rect key={i} x={x - 0.42} y={y - 0.42} width={0.84} height={0.84} fill={c} />
       ))}
     </svg>
   );
@@ -117,13 +117,13 @@ const NAME: Dot[] = rows([
   "...............",
   "...............",
   "...............",
-  "...............",
   "ooo...ooo...eee",
   "ooo.o.ooo.o.eeh",
   "ooo...ooo...eee",
   "...............",
   "...............",
   "...b.b.b.b.b.b.",
+  "...............",
   "...............",
   "...............",
   "...............",

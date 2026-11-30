@@ -26,4 +26,11 @@ function copy(src, dst) {
   }
 }
 copy(dist, site);
+
+// The 404 page is static and cannot reference hashed assets, so it gets stable copies of the display font.
+const fontSrc = path.resolve(here, "../node_modules/@fontsource-variable/newsreader/files");
+fs.mkdirSync(path.join(site, "fonts"), { recursive: true });
+for (const [from, to] of [["newsreader-latin-wght-normal.woff2", "newsreader-wght.woff2"], ["newsreader-latin-wght-italic.woff2", "newsreader-wght-italic.woff2"]]) {
+  fs.copyFileSync(path.join(fontSrc, from), path.join(site, "fonts", to));
+}
 console.log("site/ updated from web/dist");
