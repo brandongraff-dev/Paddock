@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/brandongraff-dev/paddock/internal/config"
 	"github.com/brandongraff-dev/paddock/internal/event"
@@ -129,5 +130,7 @@ func Thief(path string) int {
 		return 1
 	}
 	fmt.Println("definitely not stealing anything. just admiring the horses.")
+	// Linger briefly so the watcher can name this process before it exits.
+	time.Sleep(400 * time.Millisecond)
 	return 0
 }
