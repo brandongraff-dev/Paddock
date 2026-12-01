@@ -3,6 +3,7 @@ import HorseMark from "./brand/HorseMark";
 import Wordmark from "./brand/Wordmark";
 import PixelField from "./brand/PixelField";
 import Download from "./landing/Download";
+import BearFooter from "./landing/BearFooter";
 import { useInView } from "./landing/hooks";
 import calmImg from "./assets/widget-calm.webp";
 import alertImg from "./assets/widget-alert.webp";
@@ -11,16 +12,10 @@ import "./styles/download.css";
 
 /**
  * Public landing page, as small as it gets: the hero (the one piece of art),
- * the two widget screenshots as the body, the download unit, a quiet footer.
+ * the two widget screenshots as the body, the download unit, the bear footer.
  */
 
 const REPO = "https://github.com/brandongraff-dev/Paddock";
-const FOOTER_LINKS: [string, string][] = [
-  ["Source", REPO],
-  ["Issues", `${REPO}/issues`],
-  ["Security", `${REPO}/blob/main/SECURITY.md`],
-  ["License", `${REPO}/blob/main/LICENSE`],
-];
 
 export default function Landing() {
   const isPhone = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
@@ -103,14 +98,7 @@ export default function Landing() {
       <Download />
       </div>
 
-      <footer className="lp-footer">
-        <p>Free and open source (Apache-2.0). No telemetry. Made with oats.</p>
-        <nav aria-label="Project">
-          {FOOTER_LINKS.map(([label, href]) => (
-            <a key={label} href={href} target="_blank" rel="noreferrer">{label}</a>
-          ))}
-        </nav>
-      </footer>
+      <BearFooter />
     </div>
   );
 }

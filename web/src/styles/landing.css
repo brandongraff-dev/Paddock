@@ -194,13 +194,6 @@
   border-inline: 1px solid rgba(236, 226, 208, 0.1);
 }
 
-/* ---- footer: one hairline, one quiet line ---- */
-.lp-footer { border-top: 1px solid rgba(236, 226, 208, 0.1); padding: 28px clamp(16px, 4vw, 44px) 36px; text-align: center; font-size: 12.5px; line-height: 1.7; color: rgba(236, 230, 218, 0.5); }
-.lp-footer p { margin: 0 0 6px; }
-.lp-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 4px; }
-.lp-footer nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; color: rgba(236, 230, 218, 0.72); text-decoration: none; }
-.lp-footer nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
-.lp-footer a:focus-visible { outline: 2px solid #9fc2d8; outline-offset: 2px; border-radius: 6px; }
 .lp-links a:focus-visible { outline: 2px solid #9fc2d8; outline-offset: 3px; border-radius: 6px; }
 
 @media (max-width: 720px) {
