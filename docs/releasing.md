@@ -13,7 +13,9 @@ Local dry run: `make build-all checksums` produces `dist/paddock_<version>_<os>_
 
 ## Cutting v0.1.0
 
-Move the `## [0.1.0] - unreleased` heading in `CHANGELOG.md` to a date, commit, then:
+The `## [0.1.0]` heading in `CHANGELOG.md` is already dated. Easiest, no git needed: on GitHub open
+**Actions, release, Run workflow**, pick branch `main`, leave version `0.1.0`, and run. The workflow creates
+the `v0.1.0` tag and the release itself. Or from a terminal:
 
 ```sh
 git checkout main && git pull

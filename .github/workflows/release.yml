@@ -2,8 +2,18 @@ name: release
 on:
   push:
     tags: ["v*"]
+  # One-click release: Actions > release > Run workflow. Builds everything from the chosen branch (use main)
+  # and creates the v<version> tag and GitHub release itself.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, without the v (for example 0.1.0)"
+        required: true
+        default: "0.1.0"
 permissions:
   contents: read
+env:
+  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
 jobs:
   binaries:
     runs-on: ubuntu-latest
@@ -16,10 +26,10 @@ jobs:
           go-version-file: go.mod
       - run: go test ./...
       - name: build archives
-        run: make archives VERSION=${GITHUB_REF_NAME#v}
+        run: make archives VERSION=${TAG#v}
       - name: smoke-test the linux archive
         run: |
-          v=${GITHUB_REF_NAME#v}
+          v=${TAG#v}
           tar -xzf dist/paddock_${v}_linux_amd64.tar.gz -C "$RUNNER_TEMP"
           "$RUNNER_TEMP/paddock_${v}_linux_amd64/paddock" version
           test -f "$RUNNER_TEMP/paddock_${v}_linux_amd64/README.md"
@@ -44,10 +54,8 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: build installer
         shell: pwsh
-        env:
-          REF_NAME: ${{ github.ref_name }}
         run: |
-          $v = $env:REF_NAME.TrimStart("v")
+          $v = $env:TAG.TrimStart("v")
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\dist\paddock_${v}_windows_amd64.exe" packaging\windows\paddock.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -74,15 +82,18 @@ jobs:
           cat sha256sums.txt
           cd ..
           # Fill the templates (sha placeholders) so maintainers can copy them to the tap/winget/scoop repos.
-          bash scripts/render-manifests.sh "${GITHUB_REF_NAME#v}" dist/sha256sums.txt dist/manifests
+          bash scripts/render-manifests.sh "${TAG#v}" dist/sha256sums.txt dist/manifests
       - name: release notes from CHANGELOG.md
         run: |
-          v=${GITHUB_REF_NAME#v}
+          v=${TAG#v}
           awk -v h="## [$v]" 'index($0,h)==1{p=1;next} /^## \[/{p=0} p' CHANGELOG.md > release-notes.md
           test -s release-notes.md || { echo "no CHANGELOG.md section for $v"; exit 1; }
           cat release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.TAG }}
+          target_commitish: ${{ github.sha }}
+          name: Paddock ${{ env.TAG }}
           body_path: release-notes.md
           generate_release_notes: false
           prerelease: false
