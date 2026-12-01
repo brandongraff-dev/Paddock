@@ -3,7 +3,7 @@
 package main
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"os/exec"
 	"syscall"
@@ -23,10 +23,15 @@ func hideWindow(c *exec.Cmd) {}
 
 func launchedFromExplorer() bool { return false }
 
-func hideConsole() {}
+func guiExe() string { return self() }
 
-// msgBox on Unix just prints; the GUI flavour is Windows-only.
-func msgBox(title, text string, okCancel bool) bool {
-	fmt.Printf("\n== %s ==\n%s\n", title, text)
-	return true
-}
+// errElevationDeclined is only ever returned on Windows (a No at the UAC prompt).
+var errElevationDeclined = errors.New("permission was not given")
+
+func runElevatedWindows(string, []string) error { return errors.New("windows only") }
+
+func desktopUserHome() string { return "" }
+
+func recordOwnerProfile(string) {}
+
+func hideConsole() {}

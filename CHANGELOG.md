@@ -2,6 +2,45 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+- **The Windows widget is its own window.** It no longer borrows an Edge or Chrome app window: Paddock
+  hosts the page in a borderless window through WebView2, with its own title strip (drag, minimise, close),
+  the Paddock icon in the taskbar and a tray icon. No browser profile, no "sign in to Edge" sheet. Closing
+  it tucks it into the tray; the guard keeps running. A Chromium app window remains the fallback
+  (`paddock widget --browser` forces it) and the only mode on macOS and Linux.
+- **First run happens inside the widget.** The welcome and result message boxes are gone. An unguarded
+  widget explains what Paddock does and has one "Set up Paddock" button; a declined permission prompt is
+  reported and can be retried or skipped (limited mode).
+- **One permission prompt.** `Paddock-Setup.exe` plants the decoys and starts the guard while it is still
+  elevated (`paddock setup-arm`), so there is no second prompt on first launch. The licence page is gone.
+  Elevation is a plain `ShellExecute` "runas", no longer a hidden PowerShell.
+- **The widget's art.** The galloping digit-horse and pixel wake are replaced by the brand mark, alive: a
+  still horse inside a guard ring with one post per decoy and a slow sweep. The horse runs only while a
+  test thief is loose or a catch lands.
+- **No dashboard button.** The widget has two actions (Run a test, Pause). Settings gained protection
+  status with a one-click Fix for limited mode, recent catches and a notifications switch; the browser
+  dashboard is a small "Advanced" link.
+- **The icon** everywhere on Windows (installer, shortcuts, widget window, tray, dashboard favicon) is the
+  Paddock mark from the site's favicon; the brown pixel horse is retired.
+- Windows release archives and the installer also carry `paddockw.exe`, the same program built for the
+  Windows subsystem, used by the Start menu shortcut and the sign-in tasks so no console window appears.
+- README rewritten around install steps, what Windows will show and why, and what Paddock changes.
+
+### Fixed
+- **Windows: "Limited" even after accepting the permission prompt.** The File System audit policy was
+  switched on through PowerShell, where the braces of the subcategory GUID are a script block; `auditpol`
+  received a mangled argument, failed, and the elevated guard fell back to polling. `auditpol` is now run
+  directly. The audit rule also names Everyone by SID, so it resolves on non-English Windows.
+- `paddock arm` now upgrades a guard that is running in limited mode instead of reporting "already guarding".
+- The Chromium fallback window passes `--disable-sync --disable-features=msImplicitSignin`.
+
+### Added
+- `/api/widget/setup` and `/api/widget/history`; `guard`, `planted`, `can_setup`, `setup_state`,
+  `degraded_reason`, `quiet` and `os` in the widget status payload.
+- `make assets` (regenerate the icon and installer art) and `make winres` (optional exe icon resource).
+
 ## [0.1.0] - 2026-12-01
 
 First public release.

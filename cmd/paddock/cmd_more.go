@@ -7,7 +7,6 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
-	"path/filepath"
 	"sort"
 	"strings"
 	"syscall"
@@ -349,29 +348,17 @@ func cmdUI(e *env, args []string) int {
 		}
 		return exitOK
 	}
-	st, ok := openStore(e)
-	if !ok {
+	ss := newSelfServe(e, cfg)
+	if err := ss.start(); err != nil {
+		fmt.Fprintln(e.err, err)
 		return exitFail
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	ready := make(chan struct{})
-	errc := make(chan error, 1)
-	go func() {
-		errc <- daemon.ServeDashboard(ctx, daemon.DashOptions{Addr: cfg.ListenAddr, Token: cfg.Token, Store: st,
-			Config: func() config.Config { c, _ := config.Load(); return c }}, ready)
-	}()
-	select {
-	case <-ready:
-	case err := <-errc:
-		fmt.Fprintf(e.err, "could not serve the dashboard on %s: %v\n(Is another Paddock already using that port? Change listen_addr in %s.)\n", cfg.ListenAddr, err, filepath.Join(config.Home(), "config.json"))
-		return exitFail
-	}
+	defer ss.stop()
 	fmt.Fprintf(e.out, "No background guard is running, so I am serving the dashboard myself.\nDashboard: %s\nPress Ctrl-C to close it.\n", url)
 	if !*noOpen {
 		_ = openBrowser(url)
 	}
-	<-ctx.Done()
+	waitSelfServe(ss)
 	return exitOK
 }
 

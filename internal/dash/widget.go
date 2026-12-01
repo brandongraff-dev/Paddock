@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -98,11 +99,23 @@ type widgetPrefs struct {
 
 // WidgetStatus is the payload of GET /api/widget/status.
 type WidgetStatus struct {
-	Mood         Mood        `json:"mood"`
-	Armed        bool        `json:"armed"`
-	Paused       bool        `json:"paused"`
-	Degraded     bool        `json:"degraded"`
-	DegradedHint string      `json:"degraded_hint,omitempty"`
+	Mood         Mood   `json:"mood"`
+	Armed        bool   `json:"armed"`
+	Paused       bool   `json:"paused"`
+	Degraded     bool   `json:"degraded"`
+	DegradedHint string `json:"degraded_hint,omitempty"`
+	// DegradedReason is the watcher's own words for why it cannot name
+	// processes ("not running as Administrator", "auditpol failed: ...").
+	DegradedReason string `json:"degraded_reason,omitempty"`
+	// Guard is false when the page is served by a process with no guard in
+	// it (first run, or the guard is not running): the widget shows setup.
+	Guard        bool        `json:"guard"`
+	Planted      bool        `json:"planted"`               // a manifest exists (decoys are on disk)
+	CanSetup     bool        `json:"can_setup"`             // POST /api/widget/setup works here
+	SetupState   string      `json:"setup_state,omitempty"` // "", "running" or "failed"
+	SetupError   string      `json:"setup_error,omitempty"`
+	OS           string      `json:"os"`
+	Quiet        bool        `json:"quiet"` // desktop notifications are off
 	Decoys       int         `json:"decoys"`
 	CatchesToday int         `json:"catches_today"`
 	QuietReads   int         `json:"quiet_reads"`
@@ -176,7 +189,9 @@ func buildWidgetStatus(in widgetInputs) WidgetStatus {
 		Decoys: in.Decoys, CatchesToday: today, QuietReads: quiet, Version: in.Info.Version, Now: now}
 	if degraded {
 		ws.DegradedHint = degradedTip
+		ws.DegradedReason = in.Info.Degraded
 	}
+	ws.Planted = in.Manifest
 	if last != nil {
 		ws.Last = lastView(*last, now)
 	}
@@ -308,6 +323,8 @@ func (s *server) widgetRoutes() {
 	m.HandleFunc("POST /api/widget/arm", s.widgetArm)
 	m.HandleFunc("POST /api/widget/settings", s.widgetSettings)
 	m.HandleFunc("POST /api/widget/geometry", s.widgetGeometry)
+	m.HandleFunc("POST /api/widget/setup", s.widgetSetup)
+	m.HandleFunc("GET /api/widget/history", s.widgetHistory)
 }
 
 func (s *server) widgetSnapshot() WidgetStatus {
@@ -342,6 +359,13 @@ func (s *server) widgetSnapshot() WidgetStatus {
 	}
 	ws.Prefs = widgetPrefs{Corner: string(corner), Topmost: c.WidgetTopmost, AtLogin: c.WidgetAtLogin,
 		CanAct: s.d.SetArmed != nil && s.d.Test != nil, TopmostOS: widget.TopmostSupported}
+	ws.Guard = ws.Prefs.CanAct
+	ws.CanSetup = s.d.Setup != nil
+	if s.d.SetupState != nil {
+		ws.SetupState, ws.SetupError = s.d.SetupState()
+	}
+	ws.OS = runtime.GOOS
+	ws.Quiet = c.Quiet
 	return ws
 }
 
@@ -428,6 +452,7 @@ func (s *server) widgetSettings(w http.ResponseWriter, r *http.Request) {
 		Corner  *string `json:"corner"`
 		Topmost *bool   `json:"topmost"`
 		AtLogin *bool   `json:"at_login"`
+		Quiet   *bool   `json:"quiet"`
 	}
 	if !decodeBody(w, r, &in) {
 		return
@@ -447,6 +472,9 @@ func (s *server) widgetSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.AtLogin != nil {
 		c.WidgetAtLogin = *in.AtLogin
+	}
+	if in.Quiet != nil {
+		c.Quiet = *in.Quiet
 	}
 	if err := c.Save(); err != nil {
 		jerr(w, 500, "could not save settings: "+err.Error())
@@ -468,6 +496,48 @@ func (s *server) widgetGeometry(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// widgetSetup starts first-run setup (plant the decoys, start the guard). It
+// answers 202 at once: the server that answered may be about to hand its
+// port to the guard, so the page follows progress through /status.
+func (s *server) widgetSetup(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Limited bool `json:"limited"`
+	}
+	if !decodeBody(w, r, &in) {
+		return
+	}
+	if s.d.Setup == nil {
+		jerr(w, 501, "setup is not available from this process: run `paddock arm`")
+		return
+	}
+	if err := s.d.Setup(in.Limited); err != nil {
+		jerr(w, 409, err.Error())
+		return
+	}
+	writeJSON(w, 202, map[string]any{"ok": true})
+}
+
+// widgetHistory lists recent catches (newest first) in the widget's own
+// compact shape; quiet learning-mode reads are left out.
+func (s *server) widgetHistory(w http.ResponseWriter, r *http.Request) {
+	out := []*widgetLast{}
+	if s.d.Store != nil {
+		now := time.Now()
+		if l, err := s.d.Store.List(200); err == nil {
+			for _, c := range l {
+				if c.Learning && !c.Simulated {
+					continue
+				}
+				out = append(out, lastView(c, now))
+				if len(out) == 30 {
+					break
+				}
+			}
+		}
+	}
+	writeJSON(w, 200, out)
 }
 
 var _ = config.Home

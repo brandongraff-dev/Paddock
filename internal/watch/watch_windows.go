@@ -66,9 +66,27 @@ func ps(script string) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
+// auditpolArgs switches on success auditing for the "File System" subcategory.
+func auditpolArgs() []string {
+	return []string{"/set", "/subcategory:" + fileSystemAuditGUID, "/success:enable"}
+}
+
+// enableFileAudit runs auditpol directly. It must not go through PowerShell:
+// there the braces of the subcategory GUID start a script block, auditpol
+// receives a mangled argument and fails, and the guard silently falls back
+// to polling ("Limited") even with Administrator rights.
+func enableFileAudit() ([]byte, error) {
+	cmd := exec.Command("auditpol", auditpolArgs()...)
+	hidewin.Hide(cmd)
+	return cmd.CombinedOutput()
+}
+
 func quote(p string) string { return "'" + strings.ReplaceAll(p, "'", "''") + "'" }
 
-const ruleExpr = `(New-Object System.Security.AccessControl.FileSystemAuditRule('Everyone','ReadData','None','None','Success'))`
+// The audit rule names Everyone by SID (S-1-1-0): the account's display name
+// is translated on non-English Windows ("Jeder", "Tout le monde") and would
+// not resolve there.
+const ruleExpr = `(New-Object System.Security.AccessControl.FileSystemAuditRule((New-Object System.Security.Principal.SecurityIdentifier('S-1-1-0')),'ReadData','None','None','Success'))`
 
 func addSACL(p string) error {
 	out, err := ps(fmt.Sprintf(`$p=%s; $a=Get-Acl -Path $p -Audit; $a.AddAuditRule(%s); Set-Acl -Path $p -AclObject $a`, quote(p), ruleExpr))
@@ -110,7 +128,7 @@ func (w *winWatcher) Run(ctx context.Context, paths []string, out chan<- event.B
 	if !elevated() {
 		return w.fallback(ctx, paths, out, "not running as Administrator")
 	}
-	if b, err := ps(`auditpol /set /subcategory:` + fileSystemAuditGUID + ` /success:enable`); err != nil {
+	if b, err := enableFileAudit(); err != nil {
 		return w.fallback(ctx, paths, out, "auditpol failed: "+strings.TrimSpace(string(b)))
 	}
 	armed := 0

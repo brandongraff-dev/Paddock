@@ -31,11 +31,9 @@ func (s *server) routes() {
 	m.HandleFunc("GET /{$}", s.static("index.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /app.js", s.static("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /styles.css", s.static("styles.css", "text/css; charset=utf-8"))
-	m.HandleFunc("GET /horse.svg", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "image/svg+xml")
-		w.Header().Set("Cache-Control", "max-age=3600")
-		io.WriteString(w, card.HorseSVG(8))
-	})
+	// The Paddock mark (the site's favicon). /horse.svg is the old name.
+	m.HandleFunc("GET /favicon.svg", s.static("favicon.svg", "image/svg+xml"))
+	m.HandleFunc("GET /horse.svg", s.static("favicon.svg", "image/svg+xml"))
 	m.HandleFunc("GET /api/status", s.status)
 	m.HandleFunc("GET /api/catches", s.catches)
 	m.HandleFunc("GET /api/catches/{id}", s.catch)

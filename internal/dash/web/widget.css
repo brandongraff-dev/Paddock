@@ -1,8 +1,8 @@
 /* ==========================================================================
    Paddock widget: design system
-   Calm, quiet, premium. The art (the landing page's digit-horse and pixel
-   aurora, drawn by /widget/art.js) is the only illustration; everything else
-   is type, hairlines and one accent.
+   Calm, quiet, premium. The art (the brand mark, alive: a still horse in a
+   guard ring, drawn by /widget/art.js) is the only illustration; everything
+   else is type, hairlines and one accent.
 
    GRID      8pt: 4 / 8 / 12 / 16 / 24. Outer gutter 16. Hit targets >= 44
              (tiles) or 32 (title-bar icon button).
@@ -13,8 +13,7 @@
              text, 1px hairlines at cream 8%. One accent, patina blue
              (#9fc2d8). Ember (#e67350) means a real catch and nothing else.
    SHAPE     radii 12 (card, tile, group) / 8 (control) / 16 (sheet top).
-   DEPTH     No gradients except the art (and the mask that fades it), no
-             glows. One soft elevation (--elev) for sheets and the toast; one
+   DEPTH     No gradients and no glows except in the art. One soft elevation (--elev) for sheets and the toast; one
              frosted-glass plate (the last-catch card) with a solid fallback.
    ICONS     24-unit grid, 1.5px non-scaling stroke, round caps and joins,
              inline <symbol>s in widget.html.
@@ -99,6 +98,7 @@ button:disabled { cursor: default; }
 h1, h2, p { margin: 0; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sheet:focus { outline: none; }
 .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
 .sp { flex: 1; display: flex; align-items: center; }
 .sp:last-child { justify-content: flex-end; }
@@ -113,19 +113,13 @@ symbol .fill { fill: currentColor; stroke: none; }
 #main { height: 100%; display: flex; flex-direction: column; }
 #main[inert] { pointer-events: none; }
 
-/* ---- hero: the art, edge to edge, fading into the page ---- */
-.hero { position: relative; flex: 1 1 auto; min-height: 120px; }
-.hero canvas {
-  position: absolute; inset: 0; width: 100%; height: 100%; display: block;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
-}
-
-/* ---- title row ---- */
-.top { position: absolute; top: 0; left: 0; right: 0; height: 48px; padding: 0 12px 0 16px; display: flex; align-items: center; gap: 8px; z-index: 2; }
+/* ---- title strip: Paddock's own, in place of a system title bar ----
+   The whole strip drags the window (widget.js asks the native host); the
+   minimise and close buttons exist only inside the native window. */
+.top { flex: none; height: 44px; padding: 0 6px 0 16px; display: flex; align-items: center; gap: 4px; }
 .wordmark { height: 16px; width: auto; color: var(--text); display: block; }
 .wm-ring { fill: currentColor; stroke: currentColor; stroke-width: 36; }
-.state { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; line-height: 14px; color: var(--text-2); }
+.state { display: inline-flex; align-items: center; gap: 6px; margin-right: 4px; font-size: 11px; line-height: 14px; color: var(--text-2); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); flex: none; }
 .dot.ok { background: var(--accent); }
 .dot.hot { background: var(--ember); }
@@ -133,25 +127,38 @@ symbol .fill { fill: currentColor; stroke: none; }
 .ib { width: 32px; height: 32px; border-radius: var(--r-ctl); display: grid; place-items: center; color: var(--text-2); transition: background .2s var(--ease), color .2s var(--ease); }
 .ib:hover { background: var(--fill); color: var(--text); }
 .ib[aria-expanded=true] { color: var(--text); }
+.ib .ic { width: 18px; height: 18px; }
+.wb { display: inline-flex; }
+.ib.close:hover { background: var(--ember); color: #fff; }
 
-/* ---- status ---- */
-.say { padding: 0 16px; min-height: 42px; }
+/* ---- hero: the art ---- */
+.hero { position: relative; flex: 1 1 auto; min-height: 96px; }
+/* the canvas reaches 40px past the hero, top and bottom, so a ripple can spread without being cut */
+.hero canvas { position: absolute; left: 0; top: -40px; width: 100%; height: calc(100% + 80px); display: block; pointer-events: none; }
+.top, .live, .setup { position: relative; z-index: 1; }
+
+/* ---- guarding ---- */
+.live { flex: none; display: flex; flex-direction: column; }
+.say { padding: 0 16px; min-height: 42px; text-align: center; }
 .say h1 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap.warn { color: var(--text); }
 
-/* ---- last catch ---- */
-.catch {
+/* ---- cards: the last catch, and the nudge to full protection ---- */
+.card {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 4px;
-  width: auto; margin: 16px 16px 0; padding: 12px 12px 12px 16px; text-align: left;
+  width: auto; margin: 12px 16px 0; padding: 12px 12px 12px 16px; text-align: left;
   background: var(--card-solid); border: 1px solid var(--hairline); border-radius: var(--r-card);
   transition: background .2s var(--ease);
 }
-@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .catch { background: var(--card-glass); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
-}
-.catch:hover { background: var(--fill-2); }
-.catch .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--text-3); width: 16px; height: 16px; }
+.card:hover { background: var(--fill-2); }
+.card .chev { grid-column: 2; grid-row: 1 / span 2; color: var(--text-3); width: 16px; height: 16px; }
+.card.fix { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; padding-left: 12px; }
+.card.fix > .ic { color: var(--accent-ink); }
+.card.fix .chev { grid-column: 3; grid-row: 1; }
+.card.fix .txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.card.fix b { font-weight: 600; }
+.card.fix .cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chain { grid-column: 1; display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; font: 400 12px/16px var(--mono); font-variant-numeric: tabular-nums; color: var(--text-2); }
 .chain .p { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .chain .p.rd { flex-shrink: 0; max-width: 55%; color: var(--text); }
@@ -164,10 +171,10 @@ symbol .fill { fill: currentColor; stroke: none; }
 .tag.drill { color: var(--accent-ink); }
 
 /* ---- tiles ---- */
-.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 16px 16px; }
 .tile {
   height: 44px; border-radius: var(--r-card); background: var(--fill); color: var(--text);
-  display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0;
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0;
   font-weight: 500; letter-spacing: -.01em; transition: background .2s var(--ease), transform .2s var(--ease), opacity .2s var(--ease);
 }
 .tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -175,6 +182,26 @@ symbol .fill { fill: currentColor; stroke: none; }
 .tile:hover:not(:disabled) { background: var(--fill-2); }
 .tile:active:not(:disabled) { background: var(--fill-3); transform: scale(.985); }
 .tile:disabled { opacity: .4; }
+
+/* ---- first run: what Paddock does, and one button ---- */
+.setup { flex: none; display: flex; flex-direction: column; padding: 0 16px 16px; }
+.setup h1 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; text-align: center; }
+.points { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.points li { display: flex; align-items: flex-start; gap: 12px; color: var(--text); }
+.points .ic { color: var(--accent-ink); width: 18px; height: 18px; margin-top: 0; }
+.points span { flex: 1; min-width: 0; }
+.btn { height: 44px; padding: 0 24px; border-radius: var(--r-card); background: var(--text); color: var(--bg); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; transition: opacity .2s var(--ease), transform .2s var(--ease); }
+.btn:hover:not(:disabled) { opacity: .9; }
+.btn:active:not(:disabled) { transform: scale(.985); }
+.btn:disabled { opacity: .55; }
+.btn.busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.setup .btn { margin-top: 16px; width: 100%; }
+.setup .why { margin-top: 8px; text-align: center; }
+.setup .err { margin-top: 12px; text-align: center; color: var(--ember-ink); }
+.link { color: var(--accent-ink); font-size: 11px; line-height: 14px; font-weight: 500; }
+.link:hover { text-decoration: underline; }
+.setup .link { align-self: center; margin-top: 8px; }
 
 /* ---- sheets ---- */
 .scrim { position: absolute; inset: 0; z-index: 10; background: var(--scrim); opacity: 0; transition: opacity .24s var(--ease); }
@@ -225,6 +252,25 @@ button.row:active { background: var(--fill-2); }
 .kv .sep { width: 10px; height: 10px; flex: none; color: var(--text-3); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .group.acts .row .ic { color: var(--accent-ink); }
 
+.row .val { color: var(--text-2); }
+.row .val.ok { color: var(--accent-ink); }
+.row .val.warn { color: var(--ember-ink); }
+.row .chev { width: 16px; height: 16px; color: var(--text-3); }
+.pill { height: 26px; padding: 0 12px; border-radius: 13px; background: var(--text); color: var(--bg); font-size: 11px; line-height: 14px; font-weight: 600; flex: none; }
+.pill:hover { opacity: .9; }
+.pill:disabled { opacity: .5; }
+.foot { text-align: center; color: var(--text-3); }
+/* history rows reuse the catch card's two lines */
+.hrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; min-height: 52px; padding: 8px 12px 8px 16px; }
+.hrow::before { left: 16px !important; }
+.hrow .chev { grid-column: 2; grid-row: 1 / span 2; }
+/* the one-time welcome */
+.sheet#welcome .sh-body { padding-top: 20px; gap: 0; }
+.hello { text-align: center; }
+.hello h2 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; }
+.hello .cap { margin-top: 4px; }
+.sheet#welcome .btn { margin-top: 20px; }
+
 /* controls inside rows */
 .seg { margin-left: auto; display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-ctl); background: var(--fill); flex: none; }
 .seg button { height: 24px; min-width: 28px; padding: 0 10px; border-radius: 6px; font-size: 11px; line-height: 14px; font-weight: 500; color: var(--text-2); display: grid; place-items: center; transition: background .2s var(--ease), color .2s var(--ease); }
@@ -256,14 +302,12 @@ body.launch { display: grid; place-items: center; }
 .lbox .wordmark { height: 20px; margin-bottom: 8px; }
 .lbox h1 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; }
 .lbox a { color: var(--accent-ink); }
-.btn { height: 44px; padding: 0 24px; border-radius: var(--r-card); background: var(--text); color: var(--bg); font-weight: 600; }
-.btn:hover { opacity: .9; }
 
 /* ---- motion preferences ---- */
 @media (prefers-reduced-motion: reduce) {
   .sheet { transform: none; opacity: 0; transition: opacity .15s linear; }
   .sheet.open { opacity: 1; }
-  .scrim, .tile, .ib, .catch, .seg button, .switch, .switch::before { transition-duration: .01s; }
+  .scrim, .tile, .ib, .card, .btn, .seg button, .switch, .switch::before { transition-duration: .01s; }
   .tile:active:not(:disabled) { transform: none; }
   .toast { animation: none; }
 }

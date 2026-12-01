@@ -215,6 +215,10 @@ func ChromiumArgs(url, profile string, x, y, w, h int) []string {
 		"--no-default-browser-check",
 		"--disable-session-crashed-bubble",
 		"--hide-crash-restore-bubble",
+		// A widget is not a browser: no sync, and no "we signed you in to
+		// Microsoft Edge" sheet over a fresh profile.
+		"--disable-sync",
+		"--disable-features=msImplicitSignin",
 	}
 }
 

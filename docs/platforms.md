@@ -36,18 +36,29 @@ the watcher paths have not yet run on real machines.** Please report what you se
   audit policy on**, because Paddock cannot know the previous state.
 - Service is a per-user scheduled task registered with `Register-ScheduledTask` (no time limit, runs on
   battery, restarts on failure, hidden). Binary copied to `%ProgramFiles%\Paddock`.
-- Untested: SACL and 4663 on a real box, UAC flow, the double-click app, the widget window (Edge app mode, work area, always-on-top, the sign-in task), the Inno installer
-  (`runasoriginaluser` and `{code:}` usage are best readings of the docs).
+- `auditpol` is run directly, never through PowerShell (the GUID's braces are a script block there and the
+  call fails, which left an elevated guard in limited mode). The audit rule names Everyone by SID (`S-1-1-0`).
+- Elevation is `ShellExecuteEx` with the `runas` verb. `Paddock-Setup.exe` arms while it is elevated
+  (`paddock setup-arm`, which plants for the owner of the shell process, not for the elevated account), so
+  an install shows one permission prompt.
+- `paddockw.exe` is the same program linked for the Windows subsystem; the installer's shortcut and the
+  scheduled tasks use it so no console window appears.
+- Untested on a real box by the maintainers of this change: the native widget window (WebView2 host, tray
+  icon, drag, DPI scaling), `setup-arm` under Setup, the in-widget setup flow's UAC hand-over, and the Inno
+  script changes. They compile and vet for `windows/amd64` and `windows/arm64`; the page itself and the
+  setup flow are exercised on Linux.
 - Both `windows/amd64` and `windows/arm64` exes build and are valid PE files.
 
 ## The desktop widget
 
-`paddock widget` needs a Chromium-family browser (Edge, Chrome or Brave) to draw its small window; there is
-no GUI toolkit. Without one it opens a small popup from your default browser (click "Open the widget").
+On Windows the widget is a borderless window of Paddock's own, drawn by the WebView2 runtime that ships with
+Windows 11 and current Windows 10 (pure Go, no cgo, no GUI toolkit). If WebView2 is missing or the window
+cannot start, and on macOS and Linux, `paddock widget` uses a Chromium-family browser (Edge, Chrome or Brave)
+in app mode; without one it opens a small popup from your default browser (click "Open the widget").
 
 | | Windows | macOS | Linux |
 | --- | --- | --- | --- |
-| Window | Edge, then Chrome, then Brave, `--app` mode, own profile | `open -na "Google Chrome"` (then Brave, Edge, Chromium) with `--app` | `google-chrome`, `chromium`, `brave`, `microsoft-edge` on PATH |
+| Window | native (WebView2): own title strip, tray icon, moves and pins at once. Fallback: Edge, then Chrome, then Brave, `--app` mode, own profile | `open -na "Google Chrome"` (then Brave, Edge, Chromium) with `--app` | `google-chrome`, `chromium`, `brave`, `microsoft-edge` on PATH |
 | Corner placement | exact work area (`SPI_GETWORKAREA`), `--corner` | Finder desktop bounds, approximate | `xrandr`/`xdpyinfo` on X11; 1920x1040 guess otherwise (Wayland may ignore the position) |
 | Always on top | yes (`SetWindowPos(HWND_TOPMOST)` after launch) | no, the OS decides | no |
 | Second launch | focuses the open window | does nothing and says so | does nothing and says so |

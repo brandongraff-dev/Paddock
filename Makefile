@@ -7,9 +7,9 @@ PKG     := ./cmd/paddock
 TARGETS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 GOEXE   := $(shell go env GOEXE)
 
-.PHONY: help build build-all archives aliases checksums test vet fmt-check clean site run-test
+.PHONY: help build build-all archives aliases checksums test vet fmt-check clean site run-test assets winres
 help:
-	@echo "build build-all archives checksums test vet fmt-check clean site run-test"
+	@echo "build build-all archives checksums test vet fmt-check clean site run-test assets winres"
 
 build:
 	@mkdir -p $(DIST)
@@ -22,9 +22,16 @@ build-all:
 	  out="$(DIST)/paddock_$(VERSION)_$${os}_$${arch}$$ext"; \
 	  echo "building $$out"; \
 	  GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)' -o "$$out" $(PKG); \
+	  if [ $$os = windows ]; then \
+	    outw="$(DIST)/paddockw_$(VERSION)_$${os}_$${arch}.exe"; \
+	    echo "building $$outw (windowed: no console)"; \
+	    GOOS=$$os GOARCH=$$arch CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS) -H=windowsgui' -o "$$outw" $(PKG); \
+	  fi; \
 	done
 
-# Each archive holds one binary named paddock / paddock.exe plus README/LICENSE.
+# Each archive holds the binary (paddock / paddock.exe) plus README/LICENSE. Windows archives also
+# carry paddockw.exe: the same program built for the Windows subsystem, so opening the widget from
+# Explorer or a sign-in task never shows a console window.
 archives: build-all
 	@set -e; for t in $(TARGETS); do \
 	  os=$${t%/*}; arch=$${t#*/}; ext=""; [ $$os = windows ] && ext=".exe"; \
@@ -32,6 +39,7 @@ archives: build-all
 	  name="paddock_$(VERSION)_$${os}_$${arch}"; \
 	  stage="$(DIST)/stage/$$name"; rm -rf "$$stage"; mkdir -p "$$stage"; \
 	  cp "$$bin" "$$stage/paddock$$ext"; cp LICENSE "$$stage/"; [ -f README.md ] && cp README.md "$$stage/" || true; \
+	  if [ $$os = windows ]; then cp "$(DIST)/paddockw_$(VERSION)_$${os}_$${arch}.exe" "$$stage/paddockw.exe"; fi; \
 	  if [ $$os = windows ]; then (cd $(DIST)/stage && zip -qr "../$$name.zip" "$$name"); \
 	  else tar -C $(DIST)/stage -czf "$(DIST)/$$name.tar.gz" "$$name"; fi; \
 	done
@@ -53,6 +61,16 @@ fmt-check:
 
 clean:
 	rm -rf $(DIST)
+
+# The Paddock mark as Windows assets (icon, installer art), drawn from the same pixels as the favicon.
+assets:
+	go run scripts/gen-assets.go
+
+# Optional: give paddock.exe itself the icon and version details (what Explorer shows for the bare
+# file). Writes cmd/paddock/rsrc_windows_*.syso, which Go links automatically. Not run by the release
+# workflow; the installer's shortcuts, the widget window and the tray already carry the icon.
+winres:
+	cd cmd/paddock && go run github.com/tc-hib/go-winres@v0.3.3 make --in winres/winres.json --arch amd64,arm64
 
 # The site serves the installers at /install.sh and /install.ps1: keep its copies in sync.
 site:

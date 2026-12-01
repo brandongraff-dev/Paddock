@@ -71,6 +71,9 @@ func IsOpen() bool {
 	return syscall.Kill(pid, 0) == nil
 }
 
+// Quit closes the native widget window; there is none outside Windows.
+func Quit() {}
+
 // Focus cannot raise another app's window without a toolkit; it reports false.
 func Focus() bool { return false }
 
