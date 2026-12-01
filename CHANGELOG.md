@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-01
 
 ### Changed
 - **The Windows widget is its own window.** It no longer borrows an Edge or Chrome app window: Paddock

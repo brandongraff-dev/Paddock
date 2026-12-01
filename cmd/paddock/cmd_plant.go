@@ -166,7 +166,13 @@ func cmdDisarm(e *env, args []string) int {
 
 	// 3. optional purge of our own state
 	if *purge && !fail {
-		for _, n := range []string{"config.json", "catches.jsonl", "daemon.log", "daemon.pid", "daemon.json", "test-window", "self-read", "fakeworld_host_key"} {
+		// the widget's own leftovers: where it sat, its log, and the two browser data folders
+		for _, d := range []string{"widget-webview", "widget-profile"} {
+			if dir := filepath.Join(config.Home(), d); fileExists(dir) && os.RemoveAll(dir) == nil {
+				report = append(report, "deleted "+d)
+			}
+		}
+		for _, n := range []string{"config.json", "catches.jsonl", "daemon.log", "daemon.pid", "daemon.json", "test-window", "self-read", "fakeworld_host_key", "widget.json", "widget.log"} {
 			if os.Remove(filepath.Join(config.Home(), n)) == nil {
 				report = append(report, "deleted "+n)
 			}

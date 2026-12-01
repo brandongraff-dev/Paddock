@@ -5,6 +5,8 @@ Thanks for helping. Paddock is small on purpose; please keep it that way.
 ## Ground rules
 
 - Go 1.24, standard library plus `golang.org/x/crypto` and `golang.org/x/sys` only. Do not add dependencies.
+  The one exception is `github.com/wailsapp/go-webview2` (pure Go, MIT), which only the Windows widget
+  window uses (`internal/widget/host_windows.go`); nothing else may import it.
 - Respect the product rules in the README ("Safety rules"). A change that edits or deletes an existing user
   file, adds telemetry, or lets the fake world execute anything will not be merged.
 - Honour `PADDOCK_HOME` and `PADDOCK_USERHOME` so tests never touch a real home directory.
