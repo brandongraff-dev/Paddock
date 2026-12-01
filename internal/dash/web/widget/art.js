@@ -4,8 +4,13 @@
    drawn as drifting digits over a soft body, with the dithered pixel-aurora
    wake streaming from the tail (web/src/brand/PixelField.tsx, wake mode).
    Dependency-free; the only illustration in the widget. Moods are changes of
-   this one picture: PaddockArt.create(canvas).set(mood) / .flare().
-   (.run() is accepted and ignored: the horse is already in motion.) */
+   this one picture: PaddockArt.create(canvas).set(mood) / .run(on) / .flare().
+
+   Motion is deliberately calm. At rest the horse holds one pose and nothing
+   in it jumps: its digits stay put and a soft light drifts down them, and
+   the wake flows slowly as one body. The horse gallops, at a real gallop's
+   pace and in clean frames, only while something is happening (a test thief
+   on the loose, a catch), then lands back in its pose. */
 (function () {
   'use strict';
   var COLS = 132, ROWS = 49, CELLS = COLS * ROWS;
@@ -19,6 +24,7 @@
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAB/wAAAAAAAAAAAAAAAAAAAf/8AAAAAAAAAAAAAAAAAAB///AAAAAAAAAAAAAAAAAAH///gAAAAAAAAAAAAAAAAAH///4AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAH//8//wAAAAAAAf/8AD//////wP/wAAAAAA/////n//////gAHAAAAAA/////////////AAAAAHgAP////////////+AAAAAH/P//P//////////+AAAAAB///8P//////////8AAAAAA///wf//////////4AAAAAA//+Af//////////gAAAAAAf/wAP//////////AAAAAAAH4AAP/////////+AAAAAAAAAAAH/////////8AAAAAAAAAAAD/////////8AAAAAAAAAD///////////8AAAAAAAAAH////h//////4AAAAAAAAAH///8AP/////wAAAAAAAAAP///gAB/////gAAAAAAAAAcHgAAAAAB//+AAAAAAAAAA4DgAAAAAAH/8AAAAAAAAABwBwAAAAAAP/8AAAAAAAAADwA4AAAAAAf74AAAAAAAAD/gA4AAAAAAfj4AAAAAAAAH/AA8AAAAAA/D4AAAAAAAADAAB4AAAAAB8B4AAAAAAAAAAADwAAAAAB4B4AAAAAAAAAAABgAAAAADwB4AAAAAAAAAAAAAAAAAABgB4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAP/4AAAAAAAAAAAAAAAAAAB//+AAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAP///8AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAf//wP/wAAAAAAAB//4D//////gACAAAAAAAAP//////////gAAAAAAAAAP///////////AAAAAA/f/////////////+AAAAAB///////////////+AAAAAB////7//////////8AAAAAB////D//////////8AAAAAB///4D//////////4AAAAAAf//gD//////////gAAAAAAP/wAD//////////AAAAAAAH8AAB/////////+AAAAAAAAAAAAf////////8AAAAAAAAAAAAP////////8AAAAAAAAAAAH/////////8AAAAAAAAAAB///4B/////4AAAAAAAAAAB///gAD////wAAAAAAAAAAA//+AAAB///AAAAAAAAAAAAP/4AAAAD/wAAAAAAAAAAAAD/wAAAAH/gAAAAAAAAAAAAB/4AAAAf/gAAAAAAAAAAAAA//gAAA//gAAAAAAAAAAAAAcH+AAP//gAAAAAAAAAAAAAeAfAAH//gAAAAAAAAAAAAAeAHgAH//gAAAAAAAAAAAAA+ADwAOH/gAAAAAAAAAAAAAeADwA8AAAAAAAAAAAAAAAAEAAwD4AAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="];
   var REST = 2, HOLD = 5; // plate 4 (mid stride) and plate 7 (head up) of the original eleven
+  var POSE = 6;           // the pose held at rest: full stride, as in the logo
   var N = B64.length;
 
   var PLATES = B64.map(function (s) {
@@ -84,13 +90,26 @@
   }
 
   // What each mood does to the one picture.
+  //   drift  how fast the light moves down the digits   flow  how fast the wake flows
+  //   pose   the plate the horse holds
   var MOODS = {
-    calm: { heat: 0, sat: 1, gain: .8, drift: 1, cycle: 1, hold: -1, body: 1 },
-    alert: { heat: 1, sat: 1, gain: 1, drift: .5, cycle: 0, hold: HOLD, body: 1 },
-    degraded: { heat: 0, sat: 0, gain: .85, drift: .5, cycle: 1, hold: -1, body: 1 },
-    off: { heat: 0, sat: 0, gain: .34, drift: 0, cycle: 0, hold: REST, body: .5 }
+    calm: { heat: 0, sat: 1, gain: .8, drift: 1, flow: 1, pose: POSE, body: 1 },
+    alert: { heat: 1, sat: 1, gain: 1, drift: 1, flow: 1.6, pose: HOLD, body: 1 },
+    degraded: { heat: 0, sat: 0, gain: .85, drift: .6, flow: .7, pose: POSE, body: 1 },
+    off: { heat: 0, sat: 0, gain: .34, drift: 0, flow: 0, pose: POSE, body: .5 }
   };
-  var FPS = 3.2; // plates per second: a walk through the gallop, not the gallop
+  var GALLOP_FPS = 12;   // plates per second while running: the pace of a gallop, shown in clean frames
+  // How restless the picture is. 1 is the original, streaming version of each.
+  //   flow      wake speed                shear  how differently each row of the wake moves
+  //   contrast  how strongly the wake's streaks stand out
+  //   glyphs    'still' = digits stay put, light drifts over them; 'rain' = digits fall and swap
+  //   light     how fast that light drifts (0 = not at all)
+  var TUNE = { flow: 0.42, shear: 0.2, contrast: 0.75, glyphs: 'still', light: 1, pose: -1 };
+  if (window.PaddockArtTune) for (var tk in window.PaddockArtTune) TUNE[tk] = window.PaddockArtTune[tk]; // test hook
+  if (TUNE.pose >= 0) { MOODS.calm.pose = MOODS.degraded.pose = MOODS.off.pose = TUNE.pose; }
+  // each cell's own digit, for the still mode
+  var GLYPH = new Uint8Array(CELLS);
+  for (var gi = 0; gi < CELLS; gi++) GLYPH[gi] = Math.floor(hash(gi % COLS + 3, ((gi / COLS) | 0) + 7) * 10) % 10;
 
   function create(canvas) {
     var ctx = canvas.getContext('2d');
@@ -99,19 +118,22 @@
     var dprMax = 2;
     var w = 0, h = 0, dpr = 1, cw = 1, ch = 1, ox = 0, oy = 0;
     var mode = 'dark', ink = '236,230,218';
-    var cur = { heat: 0, sat: 1, gain: 1, drift: 1 };
+    var cur = { heat: 0, sat: 1, gain: 1, drift: 1, flow: 1 };
     var tgt = MOODS.calm;
-    var wts = new Float32Array(N); wts[REST] = 1;
-    var plate = 0, platePhase = 0, tick = 0, flareT = -1;
+    var wts = new Float32Array(N); wts[POSE] = 1;
+    var plate = POSE, platePhase = POSE, tick = 0, flareT = -1;
+    var wakeT = 0;                       // the wake's own clock, so its speed can change without a jump
+    var runOn = false, strideUntil = 0;  // galloping: while asked to, and for a stride or two after a catch
     var raf = 0, last = 0, running = false, visible = true;
     var atlas = null, gw = 1, gh = 1, bodies = null;
     var wake = null; // offscreen layer the aurora is painted on
     var small = null, smallCtx = null, img = null, THR = null;
     var acc = new Float32Array(CELLS);
     var CELL = 4, GAP = 1;
-    var LEVELS = 10;
+    var LEVELS = 20;
 
-    function isStatic() { return !!(reduce && reduce.matches); }
+    var stillPref = false; // the widget's own "reduce motion" switch
+    function isStatic() { return stillPref || !!(reduce && reduce.matches); }
 
     function readTheme() {
       var cs = getComputedStyle(document.documentElement);
@@ -176,7 +198,7 @@
       var heat = Math.max(cur.heat, flare), sat = cur.sat, gain = cur.gain * (1 + 0.9 * flare);
       var span = 0.56 + 0.44 * heat;
       for (var j = 0; j < rows; j++) {
-        var ry = j / rows, rowsp = 0.6 + hash(j, 5) * 1.3;
+        var ry = j / rows, rowsp = 1.25 + (hash(j, 5) - 0.5) * 1.3 * TUNE.shear;
         for (var i = 0; i < cols; i++) {
           var rx = i / cols, dx = wx - rx;
           if (dx < -0.05) continue;
@@ -189,7 +211,7 @@
           var core = Math.exp(-off * off * 1.5);
           var head = Math.min(1, (dx + 0.05) / 0.07);
           var streak = vnoise(i * 0.035 + time * 0.0008 * rowsp, j * 0.33);
-          var env = core * Math.exp(-dxc * 0.85) * head * (0.45 + 1.1 * streak);
+          var env = core * Math.exp(-dxc * 0.85) * head * (1 - 0.55 * TUNE.contrast + 1.1 * TUNE.contrast * streak);
           var lit = env * 1.7 * gain - THR[j * cols + i] * 0.55;
           if (lit <= 0.02) continue;
           var tt = Math.min(0.82, Math.max(0.12, 0.8 - dxc * 0.95 + off * 0.05));
@@ -234,19 +256,28 @@
       }
       var sat = cur.sat, gainK = cur.gain;
       var ROWLEN = ROWS + 12;
+      var rain = TUNE.glyphs === 'rain';
       for (var c = 0; c < COLS; c++) {
-        var scroll = Math.floor(t * COL_SPEED[c]), x = ox + c * cw, cg = COL_GAIN[c];
-        var headPos = (scroll + COL_PHASE[c] * 3) % ROWLEN;
+        // rain: the digits fall a whole row at a time and swap as they go.
+        // still: each cell keeps its digit and the light slides over them.
+        var pos = t * COL_SPEED[c], scroll = Math.floor(pos), x = ox + c * cw, cg = COL_GAIN[c];
+        var headPos = ((rain ? scroll : pos) + COL_PHASE[c] * 3) % ROWLEN;
         for (var r = 0; r < ROWS; r++) {
           var ci = r * COLS + c, a0 = acc[ci];
           if (a0 < 0.04) continue;
           var edge = acc[ci - 1] < 0.5 || acc[ci + 1] < 0.5 || acc[ci - COLS] < 0.5 || acc[ci + COLS] < 0.5;
           var dist = (headPos - r + ROWLEN * 2) % ROWLEN;
-          var trail = dist < 10 ? 1 - dist / 12 : 0.28;
+          var trail;
+          if (rain) trail = dist < 10 ? 1 - dist / 12 : 0.28;
+          else {
+            // a soft bump of light: two rows to rise, ten to fall, no edge that pops
+            var ahead = ROWLEN - dist, lightUp = dist < 10 ? 1 - dist / 10 : ahead < 2 ? 1 - ahead / 2 : 0;
+            trail = 0.28 + 0.72 * lightUp * lightUp * (3 - 2 * lightUp);
+          }
           var a = Math.min(1, (edge ? 0.55 : 1) * (0.5 + 0.5 * cg) * (0.5 + 0.6 * trail)) * Math.min(1, a0) * gainK * (mode === 'light' ? 1.3 : 1);
           var lv = Math.min(LEVELS - 1, Math.round(a * LEVELS) - 1);
           if (lv < 0) continue;
-          ctx.drawImage(atlas, ((r + scroll + COL_PHASE[c]) % 10) * gw, lv * gh, gw, gh, x, oy + r * ch, cw, ch);
+          ctx.drawImage(atlas, (rain ? (r + scroll + COL_PHASE[c]) % 10 : GLYPH[ci]) * gw, lv * gh, gw, gh, x, oy + r * ch, cw, ch);
         }
       }
     }
@@ -262,39 +293,39 @@
         else fl = e < 0.2 ? e / 0.2 : Math.pow(Math.max(0, 1 - (e - 0.2) / 1.2), 2);
         fl *= 0.9;
       }
-      paintWake(now, fl);
+      paintWake(wakeT, fl);
       ctx.drawImage(wake, 0, 0, w, h);
       drawHorse(tick);
     }
 
     // ---- animation ----
+    function galloping(now) {
+      // run while asked to, through the stride that follows a catch, and then
+      // on to the frame that is the resting pose: the horse lands, it never morphs
+      return !isStatic() && (runOn || now < strideUntil || plate !== tgt.pose);
+    }
     function settled() {
       return cur.heat === tgt.heat && cur.sat === tgt.sat && cur.gain === tgt.gain && flareT < 0;
     }
-    function targetWeights() {
-      var t = new Float32Array(N);
-      if (tgt.hold >= 0) t[tgt.hold] = 1;
-      else t[plate] = 1;
-      return t;
-    }
-    function step(dt, snap) {
+    function step(dt, snap, now) {
       var kk = snap ? 1 : 1 - Math.exp(-dt / 0.35);
       ['heat', 'sat', 'gain'].forEach(function (key) {
-        cur[key] += (tgt[key === 'heat' ? 'heat' : key] - cur[key]) * kk;
+        cur[key] += (tgt[key] - cur[key]) * kk;
         if (Math.abs(cur[key] - tgt[key]) < 0.004) cur[key] = tgt[key];
       });
+      var run = !snap && galloping(now);
       cur.drift += (tgt.drift - cur.drift) * kk;
-      tick += dt * cur.drift * 0.5;
-      if (tgt.cycle) { platePhase += dt * FPS; plate = Math.floor(platePhase) % N; }
-      var tw = targetWeights(), kw = snap ? 1 : 1 - Math.exp(-dt / 0.1), sum = 0, k;
-      for (k = 0; k < N; k++) { wts[k] += (tw[k] - wts[k]) * kw; if (wts[k] < 0.004 && !tw[k]) wts[k] = 0; sum += wts[k]; }
-      for (k = 0; k < N; k++) wts[k] /= sum || 1;
+      cur.flow += ((run || flareT >= 0 ? 3 : tgt.flow) - cur.flow) * (snap ? 1 : 1 - Math.exp(-dt / 0.5));
+      tick += dt * cur.drift * 0.5 * TUNE.light;
+      wakeT += dt * 1000 * cur.flow * TUNE.flow;
+      if (run) { platePhase += dt * GALLOP_FPS; plate = Math.floor(platePhase) % N; }
+      else { plate = tgt.pose; platePhase = plate; }
+      // one plate at a time, cut cleanly: a blend of two poses is a horse with eight legs
+      for (var k = 0; k < N; k++) wts[k] = k === plate ? 1 : 0;
     }
-    function animating() {
+    function animating(now) {
       if (isStatic()) return false;
-      if (tgt.cycle || tgt.drift || flareT >= 0 || !settled()) return true;
-      for (var k = 0; k < N; k++) if (Math.abs(wts[k] - (k === tgt.hold ? 1 : 0)) > 0.004) return true;
-      return cur.drift !== tgt.drift;
+      return tgt.drift > 0 || tgt.flow > 0 || flareT >= 0 || !settled() || galloping(now) || cur.drift > 0.01 || cur.flow > 0.01;
     }
     function frame(now) {
       raf = 0;
@@ -302,21 +333,21 @@
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       if (now - last < 33) { raf = requestAnimationFrame(frame); return; }
       last = now;
-      step(dt, false);
+      step(dt, false, now);
       draw(now);
-      if (animating()) raf = requestAnimationFrame(frame); else running = false;
+      if (animating(now)) raf = requestAnimationFrame(frame); else running = false;
     }
     function kick() {
-      if (isStatic()) { step(1, true); draw(performance.now()); return; }
+      if (isStatic()) { step(1, true, 0); draw(performance.now()); return; }
       if (!running) { running = true; last = 0; }
       if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     }
-    function redraw() { layoutIfNeeded(); step(0, isStatic()); draw(performance.now()); kick(); }
+    function redraw() { layoutIfNeeded(); step(0, isStatic(), performance.now()); draw(performance.now()); kick(); }
     var sized = false;
     function layoutIfNeeded() { if (!sized) { layout(); sized = true; } }
 
     readTheme(); layout(); sized = true;
-    step(1, true); draw(0);
+    step(1, true, 0); draw(0);
     var ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(function () { layout(); draw(performance.now()); }) : null;
     if (ro) ro.observe(canvas);
     var io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(function (e) { visible = e[0].isIntersecting; if (visible) kick(); }) : null;
@@ -328,9 +359,21 @@
     kick();
 
     return {
-      set: function (mood) { tgt = MOODS[mood] || MOODS.calm; if (isStatic()) { step(1, true); draw(performance.now()); } else kick(); },
-      flare: function () { if (isStatic()) return; flareT = performance.now(); if (tgt.heat > cur.heat) cur.heat = tgt.heat; kick(); },
-      run: function () { /* the page says a test is in flight; this picture needs no change for it */ },
+      set: function (mood) {
+        tgt = MOODS[mood] || MOODS.calm;
+        if (isStatic()) { step(1, true, 0); draw(performance.now()); } else kick();
+      },
+      // the horse gallops while something is in flight (a test thief on the loose)
+      run: function (on) { runOn = !!on; kick(); },
+      // a catch: the wake flares and the horse takes two strides, then lands
+      flare: function () {
+        if (isStatic()) return;
+        flareT = performance.now(); strideUntil = flareT + 2 * N / GALLOP_FPS * 1000;
+        if (tgt.heat > cur.heat) cur.heat = tgt.heat;
+        kick();
+      },
+      // still(true) holds one frame, like the system's reduce-motion setting
+      still: function (on) { stillPref = !!on; if (isStatic()) { runOn = false; flareT = -1; strideUntil = 0; step(1, true, 0); draw(performance.now()); } else kick(); },
       theme: function () { readTheme(); draw(performance.now()); kick(); },
       // test hook: the flare envelope at an explicit age, so screenshots are deterministic
       _flareAt: function (ms) { flareT = performance.now() - ms; kick(); }

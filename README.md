@@ -63,12 +63,14 @@ does and asks for permission when you press **Set up Paddock**.
 
 - **The horse and its wake** tell you the state at a glance. A cool blue wake is quiet. An ember wake
   with the head up means something took the bait. Grey means limited or paused.
+- **It stays calm.** The horse holds its pose and the wake drifts slowly. It only gallops for a moment
+  when a test runs or a catch lands. Settings has an Animation switch if you want it completely still.
 - **The card** under the headline is the last catch: the program that read the decoy and the chain of
   programs that launched it. Click it for details, a shareable image, or an evidence file.
 - **Run a test** releases a harmless fake thief so you can watch a catch happen.
 - **Pause** stops watching without removing the decoys.
-- **Settings** (the gear) has protection status, recent catches, notifications, appearance, which
-  corner the widget sits in, keep on top, and open at sign-in.
+- **Settings** (the gear) has protection status, recent catches, notifications, appearance, animation,
+  which corner the widget sits in, keep on top, and open at sign-in.
 
 On Windows the widget is its own borderless window: drag it by the top strip, minimise it, or close it
 to the tray. Paddock keeps guarding either way.

@@ -499,6 +499,7 @@
   function renderSettings() {
     var th = store('paddock_widget_theme') || 'auto';
     document.querySelectorAll('[data-theme]').forEach(function (b) { if (b.dataset.theme) b.setAttribute('aria-pressed', String(b.dataset.theme === th)); });
+    $('s-motion').checked = store('paddock_widget_still') !== '1';
     var s = st, p = s && s.prefs;
     if (!p) return;
     // protection: the one line that says whether Paddock can name programs
@@ -595,6 +596,11 @@
     $('s-top').addEventListener('change', function (e) { saveSetting({ topmost: e.target.checked }); if (hosted) hostSend('topmost:' + (e.target.checked ? 1 : 0)); });
     $('s-login').addEventListener('change', function (e) { saveSetting({ at_login: e.target.checked }); });
     $('s-notify').addEventListener('change', function (e) { saveSetting({ quiet: !e.target.checked }); });
+    // Animation off holds the picture still (the same as the system's reduce-motion setting)
+    $('s-motion').addEventListener('change', function (e) {
+      store('paddock_widget_still', e.target.checked ? '0' : '1');
+      if (art && art.still) art.still(!e.target.checked);
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && sheet) { e.preventDefault(); if (sheet === 'welcome') store('paddock_welcomed', '1'); closeSheet(); }
       else if (e.key === 'Tab' && sheet) trapTab(e);
@@ -632,6 +638,7 @@
   }
 
   try { art = window.PaddockArt ? window.PaddockArt.create($('art')) : null; } catch (e) { art = null; }
+  if (art && art.still && store('paddock_widget_still') === '1') art.still(true);
   applyTheme(store('paddock_widget_theme') || 'auto');
   wire();
   render();

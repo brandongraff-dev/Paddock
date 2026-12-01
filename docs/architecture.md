@@ -87,11 +87,19 @@ catch, 1.5px line icons, one elevation) is written at the top of `widget.css`.
 
 - **One illustration.** `widget/art.js` is a dependency-free canvas port of the landing page's hero: Muybridge's
   digit-horse (nine of the 132x49 one-bit plates from `web/src/brand/horseFrames.ts`) with the dithered pixel-aurora
-  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a slow, cross-faded
-  gallop with a cool wake; alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh
-  catch plays a single ~1.2s ember flare that settles into alert (or calm, for a drill); degraded is the same art in
-  grey; off or paused is a dimmed static plate. The canvas is capped at DPR 2, pauses when hidden or off-screen and is
-  a single static frame under `prefers-reduced-motion`.
+  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a cool wake;
+  alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh catch plays a single
+  ~1.4s ember flare; degraded is the same art in grey; off or paused is dimmed and still. The canvas is capped at
+  DPR 2, pauses when hidden or off-screen and is a single static frame under `prefers-reduced-motion` or with
+  Animation switched off in the widget's settings.
+- **Motion is calm on purpose.** A widget sits in the corner of someone's eye all day, so nothing in it may jump
+  or stream. At rest the horse holds one pose (full stride, the logo's); its digits stay put and a soft light
+  drifts down them; the wake flows slowly as one body instead of rows sliding past each other. The horse gallops
+  only while something is happening (a test thief on the loose, a catch), at a real gallop's pace (12 plates a
+  second) and in clean frames, never a cross-fade of two poses, and then runs on to the resting plate so it lands
+  rather than morphs. Measured over three seconds at rest against the earlier always-galloping version, the
+  average change per frame fell from about 2.6 to 0.05 grey levels in the horse and from about 2.2 to about 0.6 in
+  the wake, and the share of horse pixels jumping per frame from about 3.5% to zero. The knobs are `TUNE` at the top of `art.js`.
 - **First run is a state of the page.** A widget served by a process with no guard in it (`guard: false` in the
   status) shows the setup screen. `cmd/paddock/setup.go` plants the decoys, frees the port, asks for rights and
   lets the guard take over the same address; the page keeps polling and carries on. There are no dialog boxes.
