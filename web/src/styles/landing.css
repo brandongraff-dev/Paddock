@@ -16,7 +16,7 @@
 /* ---------------- Hero ---------------- */
 .lp-hero {
   position: relative;
-  min-height: clamp(560px, 76svh, 760px);
+  min-height: clamp(520px, 74svh, 720px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -80,11 +80,11 @@
 .lp-headline {
   position: relative;
   z-index: 2;
-  margin: clamp(20px, 5vh, 56px) 0 0;
+  margin: clamp(8px, 2vh, 28px) 0 0;
   padding: 0 clamp(16px, 4vw, 44px);
   font-family: var(--serif);
   font-weight: 380;
-  font-size: clamp(50px, 7.6vw, 116px);
+  font-size: clamp(50px, min(7.6vw, 11.5vh), 116px);
   line-height: 0.94;
   letter-spacing: -0.025em;
   color: var(--lp-ink);
@@ -141,7 +141,7 @@
   animation: lp-rise 900ms var(--ease) 420ms both;
 }
 @media (min-width: 721px) {
-  .lp-lede { position: absolute; right: clamp(16px, 4vw, 44px); top: 150px; margin: 0; padding: 0; text-align: right; font-size: clamp(20px, 2.1vw, 32px); }
+  .lp-lede { position: absolute; right: clamp(16px, 4vw, 44px); top: 132px; margin: 0; padding: 0; text-align: right; font-size: clamp(20px, 2.1vw, 32px); }
 }
 @media (prefers-reduced-motion: reduce) { .lp-lede { animation: none; } }
 
@@ -150,7 +150,8 @@
 .lp-widget { padding: clamp(40px, 7vh, 72px) clamp(16px, 4vw, 44px) clamp(56px, 9vh, 96px); text-align: center; }
 .lp-widget h2 {
   margin: 0 auto;
-  max-width: 20ch;
+  max-width: 24ch;
+  text-wrap: balance;
   font-family: var(--serif);
   font-weight: 380;
   font-size: clamp(30px, 3.6vw, 48px);
