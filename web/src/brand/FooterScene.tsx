@@ -16,14 +16,6 @@ const LUT = (() => {
   return t;
 })();
 
-function vnoise(x: number, y: number): number {
-  const xi = Math.floor(x), yi = Math.floor(y);
-  const xf = x - xi, yf = y - yi;
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
-  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-
 export default function FooterScene({ className, cell = 5 }: { className?: string; cell?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const riderImg = useRef<HTMLImageElement | null>(null);
@@ -95,16 +87,16 @@ export default function FooterScene({ className, cell = 5 }: { className?: strin
         const dep = (j - hy) / Math.max(1, rows - hy);
         for (let i = 0; i < cols; i++) {
           const x = i / cols;
-          const streak = vnoise(i * 0.045 + j * 5.1, j * 0.9);
-          const lit = (1 - dep * 0.85) * (streak - 0.42) * 2.4 - (BAYER[(j & 3) * 4 + (i & 3)] / 16) * 0.35;
-          if (lit > 0.03) {
+          // calm water: a smooth ordered-dither glow that fades into the page colour, no streaky noise
+          const lit = Math.pow(1 - dep, 1.8) * 0.62 - (BAYER[(j & 3) * 4 + (i & 3)] / 16) * 0.4;
+          if (lit > 0.02) {
             const li = ((0.14 + 0.72 * x) * 255) | 0;
-            const k = Math.min(1, lit) * 0.46;
+            const k = Math.min(1, lit) * 0.5;
             put(i, j, LUT[li * 3] * k, LUT[li * 3 + 1] * k, LUT[li * 3 + 2] * k);
           }
           // the sun's reflection: a column of short bright dashes
           const rd = Math.abs(i - orbX);
-          if (rd < 2 + dep * 7 && streak > 0.5 && ((j + (i >> 1)) & 1) === 0 && hash(i, j) > dep * 0.9) put(i, j, 240, 190, 140, 0.5 * (1 - dep));
+          if (rd < 2 + dep * 7 && ((j + (i >> 1)) & 1) === 0 && hash(i, j) > 0.25 + dep * 0.7) put(i, j, 240, 190, 140, 0.5 * (1 - dep));
         }
       }
       for (let i = 0; i < cols; i++) put(i, hy, 230, 190, 150, 0.55);          // horizon line
