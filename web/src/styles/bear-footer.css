@@ -37,15 +37,15 @@
 
 /* ---- the footer: scene strip fading into the page, then one quiet text row ---- */
 .bf{--bear-bg:#0e0c0a;--bear-h:clamp(330px,29.3vw,440px);--bs-bg:var(--bear-bg);position:relative;background:var(--bear-bg);color:rgba(236,230,218,.5)}
-.bf__strip{position:relative;width:100%;height:var(--bear-h);max-width:1500px;margin:0 auto;--bs-cap-bottom:5%;
-  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);-webkit-mask-composite:source-in;
-  mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,#000,#000);mask-composite:intersect}
-@media (min-width:1500px){.bf__strip{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 90%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent)}}
+.bf__strip{position:relative;width:100%;height:var(--bear-h);max-width:1500px;margin:0 auto;--bs-cap-bottom:6.5%;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 94%,transparent 100%),linear-gradient(to right,#000,#000);-webkit-mask-composite:source-in;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 94%,transparent 100%),linear-gradient(to right,#000,#000);mask-composite:intersect}
+@media (min-width:1500px){.bf__strip{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 94%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(to bottom,transparent 0,#000 17%,#000 94%,transparent 100%),linear-gradient(to right,transparent,#000 7%,#000 93%,transparent)}}
 .bf__strip.bs{background:transparent}
-.bf__row{padding:0 clamp(16px,4vw,44px) 30px;text-align:center;font-size:12.5px;line-height:1.7;margin-top:-6px}
+.bf__row{padding:10px clamp(16px,4vw,44px) 30px;text-align:center;font-size:12.5px;line-height:1.7}
 .bf__row p{margin:0 0 6px}
 .bf__row nav{display:flex;flex-wrap:wrap;justify-content:center;gap:0 4px}
 .bf__row nav a{display:inline-flex;align-items:center;min-height:36px;padding:0 10px;color:rgba(236,230,218,.72);text-decoration:none}
 .bf__row nav a:hover{color:#fff;text-decoration:underline;text-underline-offset:4px}
 .bf__row a:focus-visible{outline:2px solid #9fc2d8;outline-offset:2px;border-radius:6px}
-@media (max-width:700px){.bf{--bear-h:320px}}
+@media (max-width:700px){.bf{--bear-h:320px}.bf__strip{--bs-cap-bottom:10%}}
