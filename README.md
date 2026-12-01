@@ -28,8 +28,11 @@ It is a tripwire, not a fortress. It is small, honest about its limits, and kind
 
 **Windows:** download `Paddock-Setup.exe` (or just `paddock.exe`) from the
 [latest release](https://github.com/brandongraff-dev/Paddock/releases/latest) and double-click it.
-Accept the UAC prompt once (that is what lets Paddock name the thief) and the app arms itself and opens
-the dashboard.
+Accept the UAC prompt once (that is what lets Paddock name the thief) and the app arms itself, runs a
+harmless test thief, and then a **little widget** (about 340x460 px) appears in the bottom-right corner of
+your screen: a pixel horse that is calm when the paddock is quiet and head-up when something bit, with
+the last catch underneath and three buttons (Test it, Disarm, Full dashboard). Double-click again any
+time to bring it back. The full dashboard is one click away.
 
 **macOS / Linux:**
 
@@ -37,7 +40,8 @@ the dashboard.
 curl -fsSL https://openpaddock.dev/install.sh | sh
 paddock arm      # plant the decoys, start guarding
 paddock test     # release a harmless fake thief and watch it get caught
-paddock ui       # open the local dashboard
+paddock widget   # a little always-handy window in the corner of your screen
+paddock ui       # open the full local dashboard
 ```
 
 Just curious? `paddock demo` runs a 20-second tour in a throwaway sandbox and touches nothing real.
@@ -142,7 +146,8 @@ and settings.
 | `paddock arm` | Plant decoys and start guarding |
 | `paddock status` | What is armed, who is watching, what was caught |
 | `paddock test` | Run a harmless fake thief and watch it get caught |
-| `paddock ui` | Open the dashboard |
+| `paddock widget` | Open the little desktop widget (`--corner br\|bl\|tr\|tl`, `--no-topmost`, `--at-login on\|off`) |
+| `paddock ui` | Open the full dashboard (`--widget` opens the widget instead) |
 | `paddock allow <process>` | Stop alerting on a process you trust (`--list`, `--remove`) |
 | `paddock card [id]` | Make a shareable CAUGHT card |
 | `paddock export <id>` | Evidence bundle for one catch (JSON, redacted by default) |

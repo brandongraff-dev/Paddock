@@ -106,6 +106,7 @@ body[data-mood=alert] .say h1,body[data-mood=caught] .say h1{color:var(--ember)}
 .chev{color:var(--ink3);flex:none;display:grid}
 
 /* buttons */
+.row.veil{visibility:hidden}
 .row{flex:none;display:flex;gap:7px;padding:10px 12px 12px}
 .act{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:50px;border-radius:11px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink);font:500 11.5px/1 var(--ui);transition:border-color .18s,background .18s,transform .18s var(--ease)}
 .act svg{color:var(--ink2);transition:color .18s}

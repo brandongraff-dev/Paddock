@@ -349,7 +349,7 @@
   }
 
   function askConfirm() {
-    $('row').hidden = true;
+    $('row').classList.add('veil');
     $('confirm').hidden = false;
     $('c-no').focus();
     clearTimeout(confirmT);
@@ -358,7 +358,7 @@
   function endConfirm(refocus) {
     clearTimeout(confirmT);
     $('confirm').hidden = true;
-    $('row').hidden = false;
+    $('row').classList.remove('veil');
     if (refocus) $('b-arm').focus();
   }
   function setArmed(armed) {

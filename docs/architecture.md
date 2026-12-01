@@ -15,7 +15,8 @@ Paddock is one Go binary (`paddock`) that is both the CLI and the background gua
 | `internal/notify` | Terminal banner, desktop toast, optional webhook (token-stripped) |
 | `internal/card` | SVG/HTML "CAUGHT" cards, redaction |
 | `internal/fakeworld` | Fake SSH / HTTP / Postgres, scripted and LLM improvisers, session recorder, `.cast` export |
-| `internal/dash` | Dashboard API and embedded UI (loopback, token) |
+| `internal/dash` | Dashboard API and embedded UI (loopback, token), including the `/widget` page and `/api/widget/*` |
+| `internal/widget` | Opens the widget: picks Edge/Chrome/Brave, builds app-mode args, corner math, remembered position, always-on-top (Windows) |
 | `internal/svc` | systemd / launchd / scheduled-task install, admin-owned binary copy |
 | `internal/sim` | The harmless fake thief used by `paddock test` |
 | `internal/safefs` | Symlink-refusing file IO, atomic writes, cross-process locks |
@@ -37,11 +38,36 @@ Paddock is one Go binary (`paddock`) that is both the CLI and the background gua
   fakeworld: thief follows breadcrumbs to 127.0.0.1 -> session recorded, linked to the catch
 ```
 
+## The widget
+
+`paddock widget` is a thin launcher around one more page of the local dashboard. It makes sure the
+dashboard is being served (the guard's own, or it serves one itself like `paddock ui`), then starts a
+Chromium-family browser in `--app` mode with a dedicated `--user-data-dir` (`~/.paddock/widget-profile`), so
+the user's own browser profile is never touched. A second launch notices the profile's `SingletonLock`
+(Linux/macOS) or the window titled "Paddock" (Windows) and does nothing, or focuses it, instead of opening a
+duplicate. Preference order: Edge, Chrome, Brave on Windows; Chrome, Brave, Edge, Chromium on macOS;
+whatever is on PATH on Linux; otherwise a small popup opened from `/widget/launch` in the default browser.
+
+The page (`widget.html/js/css`, embedded) polls `GET /api/widget/status`, which returns the already-derived
+mood (`dash.DeriveMood`: off beats a fresh catch beats an hour of alert after a real catch beats degraded
+beats calm; a drill stamps CAUGHT for 20 seconds then settles to calm), the headline, the fact line and the
+last catch. It also listens to `/api/stream` so a catch shows up at once. Same rules as the rest of the
+dashboard: per-install token cookie, loopback Host only, strict CSP with no inline script or style, POSTs
+need a same-origin Origin or the token header, and thief-controlled strings only ever reach the DOM through
+`textContent`. `POST /api/widget/test` runs the fake thief inside the guard; `POST /api/widget/arm` pauses or
+resumes recording (`daemon.Pipeline.SetPaused`; in memory, so a restart re-arms); `POST /api/widget/geometry`
+remembers the window position in `widget.json`. Without a guard in the same process (a bare `paddock ui`)
+Test and Disarm answer 501 and the buttons say so.
+
+Windows extras use `user32` through `x/sys/windows` (no cgo): `SystemParametersInfo(SPI_GETWORKAREA)` for the
+corner, `FindWindow` + `SetWindowPos(HWND_TOPMOST)` for always-on-top, and a second, non-elevated logon task
+("Paddock Widget", `paddock widget --login-start`) that only shows the widget when `widget_at_login` is on.
+
 ## State
 
 Everything lives under `config.Home()` (`~/.paddock`, overridable with `PADDOCK_HOME`): `manifest.json`,
 `config.json` (holds the dashboard token), `catches.jsonl`, `sessions/`, `daemon.log`, `daemon.pid`,
-`daemon.lock`, `fakeworld_host_key`. Writes refuse symlinks; small files are replaced atomically.
+`daemon.lock`, `fakeworld_host_key`, `widget.json` (window placement), `widget-profile/` (the widget window's own browser profile). Writes refuse symlinks; small files are replaced atomically.
 `daemon.lock` (flock / LockFileEx), not the pid file, decides whether a guard is running.
 
 ## Design choices

@@ -36,9 +36,33 @@ the watcher paths have not yet run on real machines.** Please report what you se
   audit policy on**, because Paddock cannot know the previous state.
 - Service is a per-user scheduled task registered with `Register-ScheduledTask` (no time limit, runs on
   battery, restarts on failure, hidden). Binary copied to `%ProgramFiles%\Paddock`.
-- Untested: SACL and 4663 on a real box, UAC flow, the double-click app, the Inno installer
+- Untested: SACL and 4663 on a real box, UAC flow, the double-click app, the widget window (Edge app mode, work area, always-on-top, the sign-in task), the Inno installer
   (`runasoriginaluser` and `{code:}` usage are best readings of the docs).
 - Both `windows/amd64` and `windows/arm64` exes build and are valid PE files.
+
+## The desktop widget
+
+`paddock widget` needs a Chromium-family browser (Edge, Chrome or Brave) to draw its small window; there is
+no GUI toolkit. Without one it opens a small popup from your default browser (click "Open the widget").
+
+| | Windows | macOS | Linux |
+| --- | --- | --- | --- |
+| Window | Edge, then Chrome, then Brave, `--app` mode, own profile | `open -na "Google Chrome"` (then Brave, Edge, Chromium) with `--app` | `google-chrome`, `chromium`, `brave`, `microsoft-edge` on PATH |
+| Corner placement | exact work area (`SPI_GETWORKAREA`), `--corner` | Finder desktop bounds, approximate | `xrandr`/`xdpyinfo` on X11; 1920x1040 guess otherwise (Wayland may ignore the position) |
+| Always on top | yes (`SetWindowPos(HWND_TOPMOST)` after launch) | no, the OS decides | no |
+| Second launch | focuses the open window | does nothing and says so | does nothing and says so |
+| At sign-in | "Paddock Widget" logon task (non-elevated), only if `widget_at_login` | n/a | n/a |
+
+`widget_at_login` defaults to **on** only when `Setup.exe` was run with "Show the widget when I sign in"
+ticked (its default) and you then double-click Paddock for the first time; a portable `paddock.exe` and every
+other OS leave it **off**. Change it with `paddock widget --at-login on|off`, the widget's settings sheet or
+`config.json` (`widget_at_login`, `widget_corner`, `widget_topmost`). Corner and always-on-top apply the next
+time the widget opens. Position and size are remembered in `~/.paddock/widget.json` (a `--corner` flag
+overrides and forgets them).
+
+Window size is the outer size, including the browser's title bar, so the page adapts down to about 340x390
+without scrolling. Not verified on real Windows or macOS (see below); verified on Linux with Chrome under
+Xvfb.
 
 ## Desktop notifications
 

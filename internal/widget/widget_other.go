@@ -30,11 +30,21 @@ func ScreenWork() Rect {
 			}
 		}
 	case "linux":
-		if _, err := exec.LookPath("xrandr"); err == nil && os.Getenv("DISPLAY") != "" {
-			if out, err := exec.CommandContext(ctx, "xrandr", "--current").Output(); err == nil {
-				if r, ok := ParseXrandr(string(out)); ok {
-					r.H -= 40 // a typical panel
-					return r
+		if os.Getenv("DISPLAY") != "" {
+			if _, err := exec.LookPath("xrandr"); err == nil {
+				if out, err := exec.CommandContext(ctx, "xrandr", "--current").Output(); err == nil {
+					if r, ok := ParseXrandr(string(out)); ok {
+						r.H -= 40 // a typical panel
+						return r
+					}
+				}
+			}
+			if _, err := exec.LookPath("xdpyinfo"); err == nil {
+				if out, err := exec.CommandContext(ctx, "xdpyinfo").Output(); err == nil {
+					if r, ok := ParseXdpyinfo(string(out)); ok {
+						r.H -= 40
+						return r
+					}
 				}
 			}
 		}

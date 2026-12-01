@@ -287,6 +287,28 @@ func ParseXrandr(out string) (Rect, bool) {
 	return Rect{0, 0, w, h}, true
 }
 
+// ParseXdpyinfo extracts "dimensions:    1600x900 pixels" from `xdpyinfo`.
+func ParseXdpyinfo(out string) (Rect, bool) {
+	i := strings.Index(out, "dimensions:")
+	if i < 0 {
+		return Rect{}, false
+	}
+	f := strings.Fields(out[i+len("dimensions:"):])
+	if len(f) < 1 {
+		return Rect{}, false
+	}
+	wh := strings.SplitN(f[0], "x", 2)
+	if len(wh) != 2 {
+		return Rect{}, false
+	}
+	w, e1 := strconv.Atoi(wh[0])
+	h, e2 := strconv.Atoi(wh[1])
+	if e1 != nil || e2 != nil || w < 200 || h < 200 {
+		return Rect{}, false
+	}
+	return Rect{0, 0, w, h}, true
+}
+
 // ParseBounds parses AppleScript's "0, 0, 1440, 900" (left, top, right, bottom).
 func ParseBounds(out string) (Rect, bool) {
 	parts := strings.Split(strings.TrimSpace(out), ",")

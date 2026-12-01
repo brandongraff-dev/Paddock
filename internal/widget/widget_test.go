@@ -219,6 +219,12 @@ func TestParseScreenSizes(t *testing.T) {
 	if _, ok := ParseXrandr("nothing here"); ok {
 		t.Error("garbage xrandr")
 	}
+	if r, ok := ParseXdpyinfo("screen #0:\n  dimensions:    1600x900 pixels (423x238 millimeters)\n"); !ok || r != (Rect{0, 0, 1600, 900}) {
+		t.Errorf("xdpyinfo: %+v %v", r, ok)
+	}
+	if _, ok := ParseXdpyinfo("nope"); ok {
+		t.Error("garbage xdpyinfo")
+	}
 	if r, ok := ParseBounds("0, 0, 1440, 900\n"); !ok || r != (Rect{0, 0, 1440, 900}) {
 		t.Errorf("bounds: %+v", r)
 	}

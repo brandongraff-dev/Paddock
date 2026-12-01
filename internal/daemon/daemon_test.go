@@ -339,3 +339,18 @@ func TestKeyEnvAndWebhookBudget(t *testing.T) {
 		t.Fatalf("webhook slots = %d", n)
 	}
 }
+
+func TestPausedDropsBitesUntilResumed(t *testing.T) {
+	p, ms, alerts := setup(config.Config{})
+	p.SetPaused(true)
+	if !p.Paused() {
+		t.Fatal("not paused")
+	}
+	if _, ok := p.Handle(bite(100)); ok || len(ms.catches) != 0 || len(*alerts) != 0 {
+		t.Fatal("a paused guard must record nothing")
+	}
+	p.SetPaused(false)
+	if _, ok := p.Handle(bite(100)); !ok || len(ms.catches) != 1 {
+		t.Fatal("a resumed guard must record again")
+	}
+}

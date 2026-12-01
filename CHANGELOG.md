@@ -7,6 +7,19 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 First public release.
 
 ### Added
+- The everyday app is now a **desktop widget**: `paddock widget` opens a compact 340x460 window (the new
+  `/widget` page of the local dashboard) in app mode of Edge, Chrome or Brave with its own browser profile, no
+  GUI toolkit, no cgo. A pixel horse shows five moods (calm, alert, caught, degraded, off), the last
+  catch with its process chain and a details panel (copy the caught card, export evidence), and Test it /
+  Disarm / Full dashboard buttons. Flags: `--corner br|bl|tr|tl`, `--no-topmost`, `--at-login on|off`.
+  Windows keeps it above other windows; it remembers where you put it (`widget.json`).
+- The Windows double-click app and the Start Menu shortcut now open the widget instead of the full
+  dashboard; `paddock ui` still opens the dashboard (`paddock ui --widget` is an alias for `paddock widget`).
+  New config fields `widget_at_login`, `widget_corner`, `widget_topmost`; the installer's "show the widget
+  when I sign in" task registers a non-elevated "Paddock Widget" logon task.
+- `/api/widget/{status,test,arm,settings,geometry}` endpoints (same token, cookie, Host and CSRF rules as
+  the rest of the dashboard). The widget's Disarm pauses recording (decoys stay planted) until you Arm
+  again or the guard restarts.
 - `arm` / `disarm`: plant and remove decoys (SSH key, AWS, kubeconfig, `.env` + `deploy.sh`, wallet,
   recovery codes). Create-only, manifest-tracked, hash-verified removal.
 - Per-OS watchers: Linux fanotify (inotify/poll fallback), macOS `eslogger` (poll fallback),

@@ -106,3 +106,35 @@ func TestCopyProtected(t *testing.T) {
 		t.Fatal("content")
 	}
 }
+
+func TestWindowsWidgetSignInTask(t *testing.T) {
+	w, _ := PlanInstall("windows", spec)
+	var step *Step
+	for i := range w {
+		if strings.Contains(strings.Join(w[i].Cmd, " "), "Paddock Widget") {
+			step = &w[i]
+		}
+	}
+	if step == nil || !step.Optional {
+		t.Fatalf("no optional widget task step in %+v", w)
+	}
+	c := strings.Join(step.Cmd, " ")
+	for _, want := range []string{"-RunLevel Limited", "-AtLogOn", "PT20S", "widget --login-start", `--paddock-userhome "/home/a"`} {
+		if !strings.Contains(c, want) {
+			t.Errorf("widget task missing %q: %s", want, c)
+		}
+	}
+	if strings.Contains(c, "Highest") {
+		t.Error("the widget must never run elevated")
+	}
+	u, _ := PlanUninstall("windows", spec)
+	found := false
+	for _, s := range u {
+		if strings.Contains(strings.Join(s.Cmd, " "), WidgetTaskName) {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("uninstall must delete the widget task too")
+	}
+}
