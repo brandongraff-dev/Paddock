@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.1] - 2026-12-01
+
+### Fixed
+- **Windows: the widget window opened but stayed empty and dark.** The page was created inside a window that
+  was still hidden, and a WebView2 made that way can load and run without ever painting. The window is now
+  shown first, and the page is made visible again whenever it finishes loading.
+- A window that still does not paint no longer strands you: the page reports its first painted frame, and
+  if that never arrives the window reloads twice, then closes and opens the browser app window instead.
+  After two such failures the native window is skipped for that version. What happened is written to
+  `~/.paddock/widget.log`.
+- The window waits for a guard that has only just started before loading its page.
+
 ## [0.2.0] - 2026-12-01
 
 ### Changed
