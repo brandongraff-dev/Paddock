@@ -187,10 +187,6 @@ func TestElevateCommand(t *testing.T) {
 	if n != "osascript" || !strings.Contains(a[1], "with administrator privileges") || !strings.Contains(a[1], "'/bin/pad dock'") {
 		t.Fatal(n, a)
 	}
-	n, a = elevateCommand("windows", `C:\Program Files\Paddock\paddock.exe`, []string{"--paddock-home", `C:\Users\o'neil\.paddock`, "app-run"}, true, all)
-	if n != "powershell" || !strings.Contains(a[3], "-Verb RunAs") || !strings.Contains(a[3], "o''neil") {
-		t.Fatal(n, a)
-	}
 }
 
 func TestSafeText(t *testing.T) {
@@ -227,10 +223,9 @@ func TestWindowsElevationQuotesSpaces(t *testing.T) {
 			t.Errorf("winEscapeArg(%q) = %s, want %s", in, got, want)
 		}
 	}
-	_, a := elevateCommand("windows", `C:\Program Files\Paddock\paddock.exe`,
-		[]string{"--paddock-home", `C:\Users\John Smith\.paddock`, "app-run"}, true, func(string) bool { return true })
-	if !strings.Contains(a[3], `-ArgumentList '--paddock-home "C:\Users\John Smith\.paddock" app-run'`) {
-		t.Fatal(a[3])
+	// Windows elevation is ShellExecute "runas" with one parameter string
+	if got := winCommandLine([]string{"--paddock-home", `C:\Users\John Smith\.paddock`, "svc-install", "--replace"}); got != `--paddock-home "C:\Users\John Smith\.paddock" svc-install --replace` {
+		t.Fatal(got)
 	}
 }
 
@@ -319,5 +314,45 @@ func TestUIWidgetAliasNoOpen(t *testing.T) {
 	e := sandbox(t)
 	if c := run(e, []string{"ui", "--widget", "--no-open"}); c != exitOK && !strings.Contains(out(e)+errs(e), "widget") {
 		t.Fatalf("%d %q %q", c, out(e), errs(e))
+	}
+}
+
+func TestDashLinkOnlyLocalPaths(t *testing.T) {
+	cfg := config.Default()
+	cfg.Token, cfg.ListenAddr = "TOK", "127.0.0.1:7878"
+	if u, ok := dashLink(cfg, "/#/settings"); !ok || u != "http://127.0.0.1:7878/?token=TOK#/settings" {
+		t.Fatalf("%q %v", u, ok)
+	}
+	if u, ok := dashLink(cfg, "/"); !ok || u != "http://127.0.0.1:7878/?token=TOK" {
+		t.Fatalf("%q %v", u, ok)
+	}
+	for _, bad := range []string{"", "//evil.example/", "http://evil.example/", "/a?b=c", "/a b", `/a\b`} {
+		if u, ok := dashLink(cfg, bad); ok {
+			t.Errorf("dashLink(%q) = %q, want refused", bad, u)
+		}
+	}
+}
+
+// A widget page with no guard behind it must be able to run setup, and a
+// failed run must leave the page reachable with the reason on show.
+func TestSelfServeStateAndBusy(t *testing.T) {
+	e := sandbox(t)
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ss := newSelfServe(e, cfg)
+	if st, why := ss.State(); st != "" || why != "" {
+		t.Fatalf("fresh state: %q %q", st, why)
+	}
+	ss.state = "running"
+	if err := ss.Setup(false); err == nil {
+		t.Fatal("a second setup must be refused while one runs")
+	}
+	if got := setupReason(errElevationDeclined); !strings.Contains(got, "Permission") {
+		t.Fatal(got)
+	}
+	if got := setupReason(errNoPrompt); !strings.Contains(got, "paddock arm") {
+		t.Fatal(got)
 	}
 }

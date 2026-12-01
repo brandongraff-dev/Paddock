@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | License | Apache-2.0 (kept from the repo) | - |
 | Language | Go 1.24, stdlib + `x/crypto` + `x/sys` | Never, ideally |
+| Widget window on Windows | Paddock's own borderless window through WebView2, which adds one dependency (`wailsapp/go-webview2`, pure Go, Windows only). A Chromium app window is the fallback and the only mode elsewhere | The dependency becomes a burden; then go back to the browser window |
 | macOS detection | `eslogger` first, poll fallback | Apple entitlement is worth the paperwork |
 | Windows detection | SACL + Security event 4663, poll fallback | Real-machine testing finds gaps |
 | Code signing | No certificate yet; SmartScreen/Gatekeeper will warn | Enough users to justify SignPath/EV |

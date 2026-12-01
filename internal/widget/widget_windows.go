@@ -52,10 +52,17 @@ func WorkArea() (Rect, bool) {
 	return Rect{}, false
 }
 
-// findWindow looks for a Chromium app window titled "Paddock". Ordinary
-// browser windows carry the browser name in the title, so only an app window
-// matches exactly.
+// findWindow looks for the widget: the native window first, then a Chromium
+// app window titled "Paddock" (the fallback). Ordinary browser windows carry
+// the browser name in the title, so only an app window matches exactly.
 func findWindow() (uintptr, bool) {
+	if h, ok := hostWindow(); ok {
+		return h, true
+	}
+	return chromiumWindow()
+}
+
+func chromiumWindow() (uintptr, bool) {
 	cls, _ := windows.UTF16PtrFromString("Chrome_WidgetWin_1")
 	title, _ := windows.UTF16PtrFromString(WindowTitle)
 	h, _, _ := procFindWindow.Call(uintptr(unsafe.Pointer(cls)), uintptr(unsafe.Pointer(title)))
@@ -73,6 +80,8 @@ func Focus() bool {
 	}
 	if r, _, _ := procIsIconic.Call(h); r != 0 {
 		procShowWindow.Call(h, swRestore)
+	} else if v, _, _ := procIsWindowVisible.Call(h); v == 0 {
+		procShowWindow.Call(h, swShow) // the native window was tucked into the tray
 	}
 	procSetForeground.Call(h)
 	return true
@@ -83,7 +92,7 @@ func Focus() bool {
 func KeepOnTop(wait time.Duration) error {
 	end := time.Now().Add(wait)
 	for {
-		if h, ok := findWindow(); ok {
+		if h, ok := chromiumWindow(); ok {
 			r, _, err := procSetWindowPos.Call(h, hwndTopmost, 0, 0, 0, 0, swpNoMove|swpNoSize|swpNoActivate|swpShowWindow)
 			if r == 0 {
 				return err

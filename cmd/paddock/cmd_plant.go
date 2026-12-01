@@ -12,6 +12,7 @@ import (
 	"github.com/brandongraff-dev/paddock/internal/planter"
 	"github.com/brandongraff-dev/paddock/internal/svc"
 	"github.com/brandongraff-dev/paddock/internal/watch"
+	"github.com/brandongraff-dev/paddock/internal/widget"
 )
 
 func cmdArm(e *env, args []string) int {
@@ -78,8 +79,12 @@ func shorten(p string) string {
 func cmdSvcInstall(e *env, args []string) int {
 	fs := newFlags(e, "svc-install")
 	dry := fs.Bool("dry-run", false, "print what would happen")
+	replace := fs.Bool("replace", false, "first stop a guard that runs without the service (a limited one)")
 	if _, code, ok := parse(fs, args); !ok {
 		return code
+	}
+	if *replace && !*dry {
+		replaceLimitedGuard()
 	}
 	err := svc.Install(svcSpec(*dry, e))
 	if err == svc.ErrNoManager {
@@ -117,6 +122,7 @@ func cmdDisarm(e *env, args []string) int {
 	}
 	var report []string
 	fail := false
+	widget.Quit() // a widget window left open would keep showing a paddock that is gone
 
 	// 1. stop the guard (service first; it needs rights if it was installed as root)
 	if svc.Installed() || func() bool { _, ok := daemon.Running(); return ok }() {
@@ -160,7 +166,13 @@ func cmdDisarm(e *env, args []string) int {
 
 	// 3. optional purge of our own state
 	if *purge && !fail {
-		for _, n := range []string{"config.json", "catches.jsonl", "daemon.log", "daemon.pid", "daemon.json", "test-window", "self-read", "fakeworld_host_key"} {
+		// the widget's own leftovers: where it sat, its log, and the two browser data folders
+		for _, d := range []string{"widget-webview", "widget-profile"} {
+			if dir := filepath.Join(config.Home(), d); fileExists(dir) && os.RemoveAll(dir) == nil {
+				report = append(report, "deleted "+d)
+			}
+		}
+		for _, n := range []string{"config.json", "catches.jsonl", "daemon.log", "daemon.pid", "daemon.json", "test-window", "self-read", "fakeworld_host_key", "widget.json", "widget.log"} {
 			if os.Remove(filepath.Join(config.Home(), n)) == nil {
 				report = append(report, "deleted "+n)
 			}

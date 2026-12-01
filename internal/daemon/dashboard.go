@@ -27,6 +27,10 @@ type DashOptions struct {
 	// Pipeline, when set, lets the widget pause/resume the guard and run the
 	// fake thief in this process. Nil (a bare `paddock ui`) disables both.
 	Pipeline *Pipeline
+	// Setup and SetupState, when set, let the widget run first-time setup
+	// from a guardless server (see dash.Deps).
+	Setup      func(limited bool) error
+	SetupState func() (state, reason string)
 }
 
 // runDrill releases the harmless fake thief (internal/sim) from inside the
@@ -111,6 +115,7 @@ func ServeDashboard(ctx context.Context, o DashOptions, ready chan<- struct{}) e
 			return si
 		},
 	}
+	deps.Setup, deps.SetupState = o.Setup, o.SetupState
 	if o.Pipeline != nil {
 		deps.SetArmed = func(armed bool) error { o.Pipeline.SetPaused(!armed); return nil }
 		deps.Test = func(ctx context.Context) (event.Catch, error) { return runDrill(ctx, o.Store) }

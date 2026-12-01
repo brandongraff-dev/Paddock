@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, without the v (for example 0.1.0)"
+        description: "Version to release, without the v (for example 0.2.0)"
         required: true
-        default: "0.1.0"
+        default: "0.2.0"
 permissions:
   contents: read
 env:
@@ -41,6 +41,7 @@ jobs:
             dist/*.zip
             dist/*.tar.gz
             dist/paddock_*_windows_amd64.exe
+            dist/paddockw_*_windows_amd64.exe
   installer:
     needs: binaries
     runs-on: windows-latest
@@ -57,7 +58,7 @@ jobs:
         run: |
           $v = $env:TAG.TrimStart("v")
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\dist\paddock_${v}_windows_amd64.exe" packaging\windows\paddock.iss
+          & $iscc "/DAppVersion=$v" "/DSourceExe=$PWD\dist\paddock_${v}_windows_amd64.exe" "/DSourceGuiExe=$PWD\dist\paddockw_${v}_windows_amd64.exe" packaging\windows\paddock.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:

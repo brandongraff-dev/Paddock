@@ -56,6 +56,13 @@ type Deps struct {
 	// is told so (501) instead of pretending.
 	Test     func(ctx context.Context) (event.Catch, error) // run the harmless fake thief and return its catch
 	SetArmed func(armed bool) error                         // resume or pause recording catches
+
+	// First-run setup from the widget. Setup plants the decoys and starts the
+	// guard (asking for admin rights unless limited); it returns at once and
+	// SetupState reports "", "running" or "failed" plus the reason. Nil means
+	// this process cannot do it (a guard is already serving).
+	Setup      func(limited bool) error
+	SetupState func() (state, reason string)
 }
 
 const cookieName = "paddock_token"

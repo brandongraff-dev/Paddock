@@ -6,7 +6,7 @@
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="dark light">
 <title>Paddock</title>
-<link rel="icon" href="/horse.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/widget.css">
 </head>
 <body data-mood="calm">
@@ -24,42 +24,77 @@
   <symbol id="i-corner" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><rect x="14.5" y="12.5" width="3.5" height="3.5" rx=".8" class="fill"/></symbol>
   <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 16.5v5M8.5 4h7l-1 6.5 2.8 3.2a.8.8 0 0 1-.6 1.3H7.3a.8.8 0 0 1-.6-1.3l2.8-3.2z"/></symbol>
   <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8M7 6.8a7.5 7.5 0 1 0 10 0"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M6.5 12h11"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4.5 1.8 5.6 1.8 6.5H4.7c0-.9 1.8-2 1.8-6.5zM10 19.5a2.2 2.2 0 0 0 4 0"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7.5 3.5h6l4.5 4.5v10a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 5 18V6a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M13.5 3.5V8H18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4.5l8.5 14.5h-17z"/><path d="M12 10v4.2M12 16.8v.2"/></symbol>
 </svg>
 
 <div class="app" id="app">
   <div id="main">
-    <div class="hero"><canvas id="art" aria-hidden="true"></canvas></div>
-
-    <header class="top">
+    <!-- The title strip: the whole strip drags the window; the window buttons only show in the native window. -->
+    <header class="top" id="top">
       <svg class="wordmark" viewBox="-20 -1540 7845 2020" role="img" aria-label="paddock" fill="currentColor"><path transform="translate(0 0) scale(1 -1)" d="M911.8 482.5Q911.8 696.6 835.4 799.9Q759 903.2 604.9 903.2Q550.6 903.2 501.2 891Q451.8 878.9 406.4 852Q361 825 317.8 779.3L303.7 800.3Q369.9 871.3 426.1 918.5Q482.3 965.8 530.8 993.5Q579.4 1021.1 623.1 1032.9Q666.9 1044.6 708.3 1044.6Q838.6 1044.6 931.4 984.5Q1024.1 924.5 1073.6 816.8Q1123 709 1123 563.5Q1123 379.4 1053.1 248.4Q983.2 117.5 859.8 48.5Q736.3 -20.6 575.1 -20.6Q516.9 -20.6 456.5 -12.1Q396 -3.7 339 14.3Q282 32.2 232.5 60.2H372.7V-386.7L532.2 -417V-444.4H33.8V-417L173.4 -386.7V849Q160.4 857.5 141.9 869.7Q123.3 881.8 96.3 899.8Q69.3 917.7 32.3 942.2V961.1L367.3 1054.9H372.7V888.7V249Q372.7 185.1 404.3 135.3Q436 85.4 490.9 57.1Q545.8 28.9 613.6 28.9Q708.4 28.9 775.2 80.6Q842 132.3 876.9 233.5Q911.8 334.8 911.8 482.5Z"/><path transform="translate(1189 0) scale(1 -1)" d="M701.6 664.4 711.4 621.5Q575.4 578.7 491 539.7Q406.6 500.7 362.2 461.5Q317.8 422.3 301.4 378.9Q285 335.6 285 283.2Q285 197.6 333.4 154.8Q381.7 111.9 451.9 111.9Q507.7 111.9 549 133.7Q590.4 155.4 613.9 197.6Q637.4 239.9 637.4 301.5V761.9Q637.4 862.8 587.6 915.1Q537.8 967.4 436.1 967.4Q387.4 967.4 339 960.2Q290.7 953 262.9 939.6L314.9 981.4Q311.5 941.5 304.8 901.5Q298.2 861.4 288.7 829.8Q279.3 798.2 266.3 782.1Q253 765.6 226 756.1Q199 746.6 169.9 746.6Q132.4 746.6 110.6 761.4Q88.8 776.2 88.8 807.1Q88.8 849.4 129.3 891.5Q169.9 933.5 234.6 968.1Q299.3 1002.8 374.8 1023.7Q450.3 1044.6 520.2 1044.6Q635.2 1044.6 704.4 1011.1Q773.7 977.5 805.1 916.9Q836.6 856.4 836.6 774.7V186.8Q836.6 154.6 846.9 134.9Q857.1 115.3 875.8 106.4Q894.5 97.6 918.2 97.6Q951.3 97.6 984 108.2Q1016.7 118.7 1051.7 142.7V113.6Q977.4 27 919.4 3.2Q861.4 -20.6 799 -20.6Q738.3 -20.6 703.1 6.1Q668 32.8 652.9 83.8Q637.7 134.7 634.7 207L638.7 206.1Q621.4 139.9 583.3 88.7Q545.2 37.5 491 8.6Q436.9 -20.4 371.6 -20.4Q245.6 -20.4 163.1 46.1Q80.6 112.6 80.6 238.2Q80.6 303.9 103 354.3Q125.4 404.7 189.7 450.6Q254.1 496.5 377.4 547.2Q500.7 598 701.6 664.4Z"/><path transform="translate(2209 0) scale(1 -1)" d="M823.7 775Q823.7 871.3 754.6 933.2Q685.5 995.1 582.8 995.1Q488.1 995.1 421.3 943.6Q354.5 892 319.5 791.6Q284.6 691.3 284.6 543.3Q284.6 400 318.6 306.1Q352.6 212.3 420.7 166.6Q488.8 120.8 592.1 120.8Q674.2 120.8 744.3 148.8Q814.3 176.7 878.5 244.8L892.6 224Q830.2 152.9 777 105.6Q723.7 58.3 676.5 30.6Q629.3 2.9 585.8 -8.8Q542.2 -20.6 501 -20.6Q370.1 -20.6 274.2 40Q178.3 100.5 125.8 209.2Q73.4 317.8 73.4 462.1Q73.4 600.4 113.8 708.5Q154.2 816.7 227.8 891.7Q301.4 966.7 402.2 1005.6Q502.9 1044.6 623.6 1044.6Q683.1 1044.6 743.3 1036.1Q803.5 1027.7 861.2 1009.7Q919 991.8 967.7 963.8L823.7 937.5V1306.2Q811.7 1311.7 783.8 1325.6Q755.8 1339.5 722.8 1355.6Q689.8 1371.7 660.8 1385.7V1404.6L1031.7 1484.6H1036.1L1023 1325.8V106Q1032 101.9 1051.7 93.6Q1071.5 85.4 1095.3 75.7Q1119.1 66 1141.9 56.2Q1164.8 46.5 1180.8 40.2V17.6L831.9 -27H825.5L823.7 116.2Z"/><path transform="translate(3398 0) scale(1 -1)" d="M823.7 775Q823.7 871.3 754.6 933.2Q685.5 995.1 582.8 995.1Q488.1 995.1 421.3 943.6Q354.5 892 319.5 791.6Q284.6 691.3 284.6 543.3Q284.6 400 318.6 306.1Q352.6 212.3 420.7 166.6Q488.8 120.8 592.1 120.8Q674.2 120.8 744.3 148.8Q814.3 176.7 878.5 244.8L892.6 224Q830.2 152.9 777 105.6Q723.7 58.3 676.5 30.6Q629.3 2.9 585.8 -8.8Q542.2 -20.6 501 -20.6Q370.1 -20.6 274.2 40Q178.3 100.5 125.8 209.2Q73.4 317.8 73.4 462.1Q73.4 600.4 113.8 708.5Q154.2 816.7 227.8 891.7Q301.4 966.7 402.2 1005.6Q502.9 1044.6 623.6 1044.6Q683.1 1044.6 743.3 1036.1Q803.5 1027.7 861.2 1009.7Q919 991.8 967.7 963.8L823.7 937.5V1306.2Q811.7 1311.7 783.8 1325.6Q755.8 1339.5 722.8 1355.6Q689.8 1371.7 660.8 1385.7V1404.6L1031.7 1484.6H1036.1L1023 1325.8V106Q1032 101.9 1051.7 93.6Q1071.5 85.4 1095.3 75.7Q1119.1 66 1141.9 56.2Q1164.8 46.5 1180.8 40.2V17.6L831.9 -27H825.5L823.7 116.2Z"/><path transform="translate(5722 0) scale(1 -1)" d="M602 1044.6Q701 1044.6 763.9 1023.9Q826.8 1003.2 856.2 969.4Q885.6 935.7 885.6 896.2Q885.6 864.6 872.6 841.2Q859.5 817.7 836.4 805.4Q813.3 793 781.2 793Q773 793 755.5 813Q738 832.9 713 862.1Q687.9 891.2 656.4 920.8Q625 950.4 589.7 970.4Q554.4 990.3 516.4 990.3Q445.6 990.3 391.3 949.4Q337.1 908.5 306.5 822.6Q276 736.6 276 601.1Q276 434.1 315.6 329.9Q355.3 225.7 432.4 178Q509.6 130.3 623.2 130.3Q703.6 130.3 776.7 163.2Q849.8 196 900.4 264.1L916.3 252.2Q856.4 150.9 795.2 91.1Q733.9 31.4 667 5.4Q600.1 -20.6 520.9 -20.6Q393.8 -20.6 292.4 38.2Q190.9 96.9 132 211.6Q73.2 326.2 73.2 493.9Q73.2 613.9 112.7 714.5Q152.2 815.1 223.9 889.2Q295.7 963.4 392 1004Q488.3 1044.6 602 1044.6Z"/><path transform="translate(6664 0) scale(1 -1)" d="M475.1 596.8 526.6 648.2 1059.7 56.8 1170.6 27.4V0H681.7V27.4L814.3 54.4L379.1 535.9H332V583.6H389.5L857.9 959.5L709.9 991V1024H1098.6V991L949.8 957.5ZM371.2 57.7 510.2 27.4V0H32.4V27.4L171.9 57.7V1306.2Q158.9 1312.7 135.5 1323.9Q112 1335.2 80 1350.8Q48 1366.4 9 1385.7V1404.6L365.8 1484.6H371.2V1317.4Z"/><g class="wm-ring" shape-rendering="crispEdges"><rect x="4986.9" y="-1038.7" width="106.5" height="106.5"/><rect x="5105.2" y="-1038.7" width="106.5" height="106.5"/><rect x="5223.6" y="-1038.7" width="106.5" height="106.5"/><rect x="4750.2" y="-920.3" width="106.5" height="106.5"/><rect x="4868.6" y="-920.3" width="106.5" height="106.5"/><rect x="5341.9" y="-920.3" width="106.5" height="106.5"/><rect x="5460.2" y="-920.3" width="106.5" height="106.5"/><rect x="4750.2" y="-802" width="106.5" height="106.5"/><rect x="5460.2" y="-802" width="106.5" height="106.5"/><rect x="4631.9" y="-683.7" width="106.5" height="106.5"/><rect x="5578.6" y="-683.7" width="106.5" height="106.5"/><rect x="4631.9" y="-565.4" width="106.5" height="106.5"/><rect x="5578.6" y="-565.4" width="106.5" height="106.5"/><rect x="4631.9" y="-447" width="106.5" height="106.5"/><rect x="5578.6" y="-447" width="106.5" height="106.5"/><rect x="4750.2" y="-328.7" width="106.5" height="106.5"/><rect x="5460.2" y="-328.7" width="106.5" height="106.5"/><rect x="4750.2" y="-210.3" width="106.5" height="106.5"/><rect x="4868.6" y="-210.3" width="106.5" height="106.5"/><rect x="5341.9" y="-210.3" width="106.5" height="106.5"/><rect x="5460.2" y="-210.3" width="106.5" height="106.5"/><rect x="4986.9" y="-92" width="106.5" height="106.5"/><rect x="5105.2" y="-92" width="106.5" height="106.5"/><rect x="5223.6" y="-92" width="106.5" height="106.5"/></g></svg>
       <span class="sp"></span>
       <span class="state" id="state" role="status" title="Connecting"><i class="dot" id="dot" aria-hidden="true"></i><span id="state-t">Connecting</span></span>
       <button class="ib" id="b-set" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></button>
+      <span class="wb" id="wb" hidden>
+        <button class="ib" id="b-min" type="button" aria-label="Minimize" title="Minimize"><svg class="ic" aria-hidden="true"><use href="#i-min"/></svg></button>
+        <button class="ib close" id="b-close" type="button" aria-label="Close" title="Close (Paddock keeps guarding)"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </span>
     </header>
 
-    <section class="say" aria-live="polite" aria-atomic="true">
-      <h1 id="headline">Connecting&hellip;</h1>
-      <p class="cap" id="fact">&nbsp;</p>
+    <div class="hero"><canvas id="art" aria-hidden="true"></canvas></div>
+
+    <!-- Guarding: what is going on, the last catch, two actions. -->
+    <div class="live" id="live">
+      <section class="say" aria-live="polite" aria-atomic="true">
+        <h1 id="headline">Connecting&hellip;</h1>
+        <p class="cap" id="fact">&nbsp;</p>
+      </section>
+
+      <button class="card fix" id="b-fix" type="button" hidden>
+        <svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>
+        <span class="txt"><b>Turn on full protection</b><span class="cap">One prompt, then Paddock can name programs</span></span>
+        <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg>
+      </button>
+
+      <button class="card catch" id="b-last" type="button" hidden aria-haspopup="dialog" aria-expanded="false">
+        <span class="chain" id="l-chain"></span>
+        <span class="meta"><span class="cap" id="l-meta"></span><span class="tag" id="l-tag"></span></span>
+        <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg>
+      </button>
+
+      <nav class="tiles" id="row" aria-label="Actions">
+        <button class="tile" id="b-test" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="t-test">Run a test</span></button>
+        <button class="tile" id="b-arm" type="button"><svg class="ic" aria-hidden="true"><use id="u-arm" href="#i-pause"/></svg><span id="t-arm">Pause</span></button>
+      </nav>
+    </div>
+
+    <!-- First run (or no guard running): say what Paddock does and ask once. -->
+    <section class="setup" id="setup" hidden aria-labelledby="su-title">
+      <h1 id="su-title">Guard this PC</h1>
+      <ul class="points">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-doc"/></svg><span>Plants a few fake credentials. New files only; yours are never touched.</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span>If any program reads one, Paddock tells you which.</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span>Nothing leaves this PC. Undo it all any time.</span></li>
+      </ul>
+      <p class="cap err" id="su-err" role="alert" hidden></p>
+      <button class="btn" id="su-go" type="button"><span id="su-go-t">Set up Paddock</span></button>
+      <p class="cap why" id="su-why">You’ll be asked for permission once. That is what lets Paddock name the program.</p>
+      <button class="link" id="su-limited" type="button" hidden>Continue without it (limited)</button>
     </section>
-
-    <button class="catch" id="b-last" type="button" hidden aria-haspopup="dialog" aria-expanded="false">
-      <span class="chain" id="l-chain"></span>
-      <span class="meta"><span class="cap" id="l-meta"></span><span class="tag" id="l-tag"></span></span>
-      <svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg>
-    </button>
-
-    <nav class="tiles" id="row" aria-label="Actions">
-      <button class="tile" id="b-test" type="button"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="t-test">Test</span></button>
-      <button class="tile" id="b-arm" type="button"><svg class="ic" aria-hidden="true"><use id="u-arm" href="#i-pause"/></svg><span id="t-arm">Pause</span></button>
-      <button class="tile" id="b-full" type="button" title="Open the full dashboard"><svg class="ic" aria-hidden="true"><use href="#i-arrow-ur"/></svg><span>Dashboard</span></button>
-    </nav>
   </div>
 
   <div class="scrim" id="scrim" hidden></div>
 
   <section class="sheet" id="details" role="dialog" aria-modal="true" aria-labelledby="d-title" hidden>
     <div class="grab" data-grab><i></i></div>
-    <div class="sh-head"><span class="sp"></span><h2 id="d-title">Last catch</h2><span class="sp"><button class="done" id="d-done" type="button">Done</button></span></div>
+    <div class="sh-head"><span class="sp"></span><h2 id="d-title">Catch</h2><span class="sp"><button class="done" id="d-done" type="button">Done</button></span></div>
     <div class="sh-body">
       <div class="group" id="d-kv"></div>
       <p class="cap note" id="d-note" hidden></p>
@@ -70,22 +105,51 @@
     </div>
   </section>
 
+  <section class="sheet" id="history" role="dialog" aria-modal="true" aria-labelledby="h-title" hidden>
+    <div class="grab" data-grab><i></i></div>
+    <div class="sh-head"><span class="sp"></span><h2 id="h-title">Recent catches</h2><span class="sp"><button class="done" id="h-done" type="button">Done</button></span></div>
+    <div class="sh-body">
+      <div class="group" id="h-list"></div>
+      <p class="cap note" id="h-empty" hidden>Nothing has touched a decoy yet. Run a test to see what a catch looks like.</p>
+    </div>
+  </section>
+
   <section class="sheet" id="settings" role="dialog" aria-modal="true" aria-labelledby="s-title" hidden>
     <div class="grab" data-grab><i></i></div>
     <div class="sh-head"><span class="sp"></span><h2 id="s-title">Settings</h2><span class="sp"><button class="done" id="s-done" type="button">Done</button></span></div>
     <div class="sh-body">
       <div class="group">
+        <div class="row" id="s-prot"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span class="lbl">Protection</span><span class="val" id="s-prot-v">Full</span><button class="pill" id="s-fix" type="button" hidden>Fix</button></div>
+        <button class="row" id="s-history" type="button"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span class="lbl">Recent catches</span><svg class="ic chev" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <label class="row" for="s-notify"><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg><span class="lbl">Notify me on a catch</span><input type="checkbox" role="switch" id="s-notify" class="switch"></label>
+      </div>
+      <p class="cap note" id="s-prot-note" hidden></p>
+      <div class="group">
         <div class="row"><svg class="ic" aria-hidden="true"><use href="#i-contrast"/></svg><span class="lbl" id="sl-theme">Appearance</span>
           <span class="seg" role="group" aria-labelledby="sl-theme"><button type="button" data-theme="auto">System</button><button type="button" data-theme="dark">Dark</button><button type="button" data-theme="light">Light</button></span></div>
+        <label class="row" for="s-motion"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Animation</span><input type="checkbox" role="switch" id="s-motion" class="switch"></label>
         <div class="row"><svg class="ic" aria-hidden="true"><use href="#i-corner"/></svg><span class="lbl" id="sl-corner">Corner</span>
           <span class="seg corner" role="group" aria-labelledby="sl-corner"><button type="button" data-corner="tl" aria-label="Top left"><i></i></button><button type="button" data-corner="tr" aria-label="Top right"><i></i></button><button type="button" data-corner="bl" aria-label="Bottom left"><i></i></button><button type="button" data-corner="br" aria-label="Bottom right"><i></i></button></span></div>
         <label class="row" for="s-top"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span class="lbl">Keep on top</span><input type="checkbox" role="switch" id="s-top" class="switch"></label>
         <label class="row" for="s-login"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg><span class="lbl">Open at sign-in</span><input type="checkbox" role="switch" id="s-login" class="switch"></label>
       </div>
-      <p class="cap note" id="s-hint">Corner and keep on top apply the next time the widget opens.</p>
-      <div class="group">
-        <button class="row" id="s-all" type="button"><svg class="ic" aria-hidden="true"><use href="#i-arrow-ur"/></svg><span class="lbl">Full dashboard</span></button>
+      <p class="cap note" id="s-hint" hidden></p>
+      <p class="cap foot"><span id="s-ver">Paddock</span> &middot; <button class="link" id="s-all" type="button">Advanced</button></p>
+    </div>
+  </section>
+
+  <section class="sheet" id="welcome" role="dialog" aria-modal="true" aria-labelledby="w-title" hidden>
+    <div class="sh-body">
+      <div class="hello">
+        <h2 id="w-title">You’re guarded</h2>
+        <p class="cap" id="w-sub">Paddock is watching its decoys.</p>
       </div>
+      <ul class="points">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span id="w-1">If a program reads a decoy, it shows up here by name.</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span id="w-2">Run a test any time to see a harmless catch.</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span id="w-3">Closing this window does not stop the guard.</span></li>
+      </ul>
+      <button class="btn" id="w-done" type="button">Done</button>
     </div>
   </section>
 

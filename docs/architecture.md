@@ -79,16 +79,31 @@ Everything lives under `config.Home()` (`~/.paddock`, overridable with `PADDOCK_
 ## Widget design
 
 The desktop widget (`internal/dash/web/widget.{html,css,js}`, `widget/art.js`) is a quiet Apple-widget-style tile.
+On Windows it lives in a borderless window Paddock owns (`internal/widget/host_windows.go`, WebView2): the page
+draws the title strip and posts `drag`, `min`, `close`, `corner:xx`, `topmost:n`, `setup` and `open:/path` to the
+host. Elsewhere, and as the fallback, it is a Chromium app window and those controls stay hidden.
 Its design system (8pt grid, a four-step type scale, system fonts, one patina-blue accent, ember reserved for a real
 catch, 1.5px line icons, one elevation) is written at the top of `widget.css`.
 
 - **One illustration.** `widget/art.js` is a dependency-free canvas port of the landing page's hero: Muybridge's
   digit-horse (nine of the 132x49 one-bit plates from `web/src/brand/horseFrames.ts`) with the dithered pixel-aurora
-  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a slow, cross-faded
-  gallop with a cool wake; alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh
-  catch plays a single ~1.2s ember flare that settles into alert (or calm, for a drill); degraded is the same art in
-  grey; off or paused is a dimmed static plate. The canvas is capped at DPR 2, pauses when hidden or off-screen and is
-  a single static frame under `prefers-reduced-motion`.
+  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a cool wake;
+  alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh catch plays a single
+  ~1.4s ember flare; degraded is the same art in grey; off or paused is dimmed and still. The canvas is capped at
+  DPR 2, pauses when hidden or off-screen and is a single static frame under `prefers-reduced-motion` or with
+  Animation switched off in the widget's settings.
+- **Motion is calm on purpose.** A widget sits in the corner of someone's eye all day, so nothing in it may jump
+  or stream. At rest the horse stands (a tenth plate, drawn for Paddock by `scripts/gen-stand-plate.py` to the
+  proportions of Muybridge's nine); its digits stay put and a soft light drifts down them; the wake flows slowly
+  as one body instead of rows sliding past each other. The horse gallops only while something is happening (a
+  test thief on the loose, a catch), at a real gallop's pace (12 plates a second) and in clean frames, never a
+  cross-fade of two strides. Standing is not a frame of the gallop, so it dissolves into the run and, after
+  running on to the gathered frame, back out of it, once and quickly. Alert keeps a gallop plate (head up). Measured over three seconds at rest against the earlier always-galloping version, the
+  average change per frame across the lit picture fell from about 2.4 to about 0.3 grey levels, and the share of
+  pixels jumping per frame from about 2.8% to zero. The knobs are `TUNE` at the top of `art.js`.
+- **First run is a state of the page.** A widget served by a process with no guard in it (`guard: false` in the
+  status) shows the setup screen. `cmd/paddock/setup.go` plants the decoys, frees the port, asks for rights and
+  lets the guard take over the same address; the page keeps polling and carries on. There are no dialog boxes.
 - **Copy lives in the page.** The widget builds its headline and caption from the structured status fields
   (`mood`, `decoys`, `catches_today`, `last`), so wording can change without touching the Go payload. The server's
   `headline` and `fact` strings remain in the payload for other clients.

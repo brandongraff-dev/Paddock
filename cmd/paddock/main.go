@@ -16,7 +16,7 @@ import (
 
 // Set by -ldflags "-X main.version=... -X main.commit=...".
 var (
-	version = "0.1.0-dev"
+	version = "0.2.0-dev"
 	commit  = "none"
 )
 
@@ -60,7 +60,8 @@ func init() {
 		{"neigh", "", "", true, cmdNeigh},
 		{"svc-install", "[--dry-run]", "", true, cmdSvcInstall},
 		{"svc-uninstall", "[--dry-run]", "", true, cmdSvcUninstall},
-		{"app-run", "", "", true, cmdAppRun},
+		{"widget-host", "", "", true, cmdWidgetHost},
+		{"setup-arm", "", "", true, cmdSetupArm},
 	}
 }
 
@@ -98,6 +99,17 @@ func applyGlobals(args []string) []string {
 		}
 	}
 	return args
+}
+
+// setHomes points Paddock at home (decoys) and home/.paddock (state) unless
+// the caller already said where they are.
+func setHomes(home string) {
+	if os.Getenv("PADDOCK_USERHOME") == "" {
+		os.Setenv("PADDOCK_USERHOME", home)
+	}
+	if os.Getenv("PADDOCK_HOME") == "" {
+		os.Setenv("PADDOCK_HOME", filepath.Join(home, ".paddock"))
+	}
 }
 
 func run(e *env, args []string) int {

@@ -1,12 +1,19 @@
 ; Paddock installer (Inno Setup 6). Build:
 ;   ISCC /DAppVersion=0.1.0 /DSourceExe=C:\path\paddock.exe packaging\windows\paddock.iss
 ; Output: dist\Paddock-Setup-<version>.exe
-; Wizard art comes from scripts/gen-assets.go (the pixel horse).
+; Wizard art and paddock.ico come from scripts/gen-assets.go (the Paddock mark: the site favicon).
+; Pass /DSourceGuiExe=C:\path\paddockw.exe to also ship the windowed build (no console window);
+; the Start menu shortcut and the background tasks then use it.
 #ifndef AppVersion
-  #define AppVersion "0.1.0-dev"
+  #define AppVersion "0.2.0-dev"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\..\dist\paddock.exe"
+#endif
+#ifdef SourceGuiExe
+  #define AppExe "paddockw.exe"
+#else
+  #define AppExe "paddock.exe"
 #endif
 
 [Setup]
@@ -26,10 +33,13 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\..\dist
 OutputBaseFilename=Paddock-Setup-{#AppVersion}
 SetupIconFile=paddock.ico
-UninstallDisplayIcon={app}\paddock.exe
-WizardImageFile=wizard-large.bmp
-WizardSmallImageFile=wizard-small.bmp
-LicenseFile=..\..\LICENSE
+UninstallDisplayIcon={app}\paddock.ico
+WizardImageFile=wizard-large.bmp,wizard-large@2x.bmp
+WizardSmallImageFile=wizard-small.bmp,wizard-small@2x.bmp
+; No licence page: Apache-2.0 needs no click-through (the LICENSE file is installed next to the exe).
+DisableWelcomePage=no
+DisableDirPage=yes
+DisableReadyPage=yes
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
@@ -37,22 +47,29 @@ ChangesEnvironment=yes
 
 [Messages]
 WelcomeLabel1=Welcome to the Paddock
-WelcomeLabel2=Paddock plants a few fake credentials on this PC and tells you if anything touches them.%n%nIt only ever creates new decoy files. It never edits or deletes yours, sends nothing anywhere, and uninstalling removes every decoy it made.%n%nLet's get the stable door sorted.
-FinishedHeadingLabel=Gate's shut. Horse is home.
-FinishedLabel=Paddock is installed. Open it from the Start menu: it arms your decoys once, then a little widget appears in the corner of your screen.
+WelcomeLabel2=Paddock plants a few fake credentials on this PC and tells you which program touches them.%n%nIt only ever creates new decoy files. It never edits or deletes yours, sends nothing anywhere, and uninstalling removes every decoy it made.%n%nThis is the only permission prompt you will see: Setup plants the decoys and starts the guard for you.
+FinishedHeadingLabel=Paddock is guarding this PC
+FinishedLabel=The little Paddock widget sits in the corner of your screen and in the tray. Open it any time from the Start menu.
 
 [Tasks]
+Name: "armnow"; Description: "Start guarding now (plants the decoys; no second permission prompt later)"; GroupDescription: "Protection:"
 Name: "addtopath"; Description: "Add paddock to PATH (so you can type ""paddock"" in a terminal)"; GroupDescription: "Extras:"
 Name: "widgetlogin"; Description: "Show the little Paddock widget in the corner when I sign in"; GroupDescription: "Extras:"
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "paddock.exe"; Flags: ignoreversion
+#ifdef SourceGuiExe
+; The same program built for the Windows subsystem: no console window when it is started from the
+; Start menu or by the sign-in tasks. paddock.exe stays the one you type in a terminal.
+Source: "{#SourceGuiExe}"; DestDir: "{app}"; DestName: "paddockw.exe"; Flags: ignoreversion
+#endif
+Source: "paddock.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; No arguments: paddock.exe's double-click mode takes it from here. The first run arms the
-; decoys; every run after that just opens the little widget (the same as `paddock widget`).
-Name: "{group}\Paddock"; Filename: "{app}\paddock.exe"; IconFilename: "{app}\paddock.exe"; Comment: "Open the Paddock widget (the first run arms your decoys)"
+; No arguments: the double-click mode opens the little widget (the same as `paddock widget`). If
+; Paddock is not guarding yet, the widget itself offers to set it up.
+Name: "{group}\Paddock"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\paddock.ico"; Comment: "Open the Paddock widget"
 Name: "{group}\Uninstall Paddock"; Filename: "{uninstallexe}"
 
 ; No autostart entry: `paddock arm` registers an elevated logon task, and a second,
@@ -64,7 +81,10 @@ Root: HKLM; Subkey: "Software\Paddock"; ValueType: string; ValueName: "UserProfi
 Root: HKLM; Subkey: "Software\Paddock"; ValueType: string; ValueName: "WidgetAtLogin"; ValueData: "1"; Flags: uninsdeletekey; Tasks: widgetlogin
 
 [Run]
-Filename: "{app}\paddock.exe"; Description: "Open the Paddock widget now"; Flags: nowait postinstall skipifsilent runasoriginaluser
+; Still elevated from Setup's own prompt: plant the decoys for the person at the desktop, start the
+; guard with full rights and release the harmless test thief. One prompt for the whole install.
+Filename: "{app}\{#AppExe}"; Parameters: "setup-arm"; StatusMsg: "Planting the decoys and starting the guard..."; Flags: runhidden waituntilterminated; Tasks: armnow
+Filename: "{app}\{#AppExe}"; Description: "Open Paddock"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Remove every decoy (and only the decoys) before the binary goes away.

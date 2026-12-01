@@ -449,3 +449,138 @@ func TestWidgetSettingsAndGeometry(t *testing.T) {
 		t.Errorf("minimised geometry must be refused: %d", r.StatusCode)
 	}
 }
+
+// A page served by a process with no guard in it (first run) says so and
+// can start setup; one served by the guard cannot (the native window or the
+// CLI does the upgrade instead).
+func TestWidgetSetupEndpoint(t *testing.T) {
+	t.Setenv("PADDOCK_HOME", t.TempDir())
+	t.Setenv("PADDOCK_USERHOME", t.TempDir())
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Token = tok
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	var asked []bool
+	state, reason := "", ""
+	h := New(Deps{
+		Store:    st,
+		Config:   func() config.Config { c, _ := config.Load(); return c },
+		Manifest: func() (event.Manifest, error) { return event.Manifest{}, errors.New("not armed") },
+		Setup: func(limited bool) error {
+			if state == "running" {
+				return errors.New("setup is already running")
+			}
+			asked = append(asked, limited)
+			state = "running"
+			return nil
+		},
+		SetupState: func() (string, string) { return state, reason },
+	})
+	srv := httptest.NewServer(h)
+	t.Cleanup(srv.Close)
+	jar, _ := cookiejar.New(nil)
+	f := &wfix{fixture: &fixture{srv, st, &http.Client{Jar: jar}}}
+	f.login(t)
+	ok := map[string]string{"Origin": srv.URL}
+
+	var ws WidgetStatus
+	_, body := f.get(t, "/api/widget/status")
+	if err := json.Unmarshal([]byte(body), &ws); err != nil {
+		t.Fatal(err)
+	}
+	if ws.Guard || ws.Planted || !ws.CanSetup || ws.SetupState != "" || ws.OS == "" {
+		t.Fatalf("first-run status: %+v", ws)
+	}
+	// no cross-origin setup, and JSON only
+	if r, _ := f.postJSON(t, "/api/widget/setup", `{}`, map[string]string{"Origin": "http://evil.example"}); r.StatusCode != 403 {
+		t.Errorf("cross-origin setup: %d", r.StatusCode)
+	}
+	if r, _ := f.postJSON(t, "/api/widget/setup", `{"limited":true}`, ok); r.StatusCode != 202 {
+		t.Fatalf("setup: %d", r.StatusCode)
+	}
+	if len(asked) != 1 || !asked[0] {
+		t.Fatalf("setup was not asked for limited mode: %v", asked)
+	}
+	if r, _ := f.postJSON(t, "/api/widget/setup", `{}`, ok); r.StatusCode != 409 {
+		t.Errorf("second setup while one runs: %d", r.StatusCode)
+	}
+	state, reason = "failed", "Permission wasn’t given, so nothing was started."
+	_, body = f.get(t, "/api/widget/status")
+	_ = json.Unmarshal([]byte(body), &ws)
+	if ws.SetupState != "failed" || !strings.Contains(ws.SetupError, "Permission") {
+		t.Errorf("failed state not reported: %+v", ws)
+	}
+}
+
+func TestWidgetSetupUnavailableFromTheGuard(t *testing.T) {
+	f := newWidgetFixture(t)
+	f.login(t)
+	if r, _ := f.postJSON(t, "/api/widget/setup", `{}`, map[string]string{"Origin": f.srv.URL}); r.StatusCode != 501 {
+		t.Errorf("setup from a guard-served page: %d", r.StatusCode)
+	}
+	var ws WidgetStatus
+	_, body := f.get(t, "/api/widget/status")
+	_ = json.Unmarshal([]byte(body), &ws)
+	if !ws.Guard || !ws.Planted || ws.CanSetup {
+		t.Errorf("guard status: guard=%v planted=%v can_setup=%v", ws.Guard, ws.Planted, ws.CanSetup)
+	}
+}
+
+// The history sheet lists real catches and drills, newest first, and leaves
+// out quiet learning-mode reads.
+func TestWidgetHistory(t *testing.T) {
+	f := newWidgetFixture(t)
+	f.login(t)
+	now := time.Now()
+	for i, c := range []event.Catch{
+		{ID: "c_old", Time: now.Add(-2 * time.Hour), DecoyKind: event.KindSSH, Severity: "high", Chain: []event.Proc{{Name: "node"}, {Name: "npm"}}},
+		{ID: "c_quiet", Time: now.Add(-time.Hour), DecoyKind: event.KindAWS, Severity: "low", Learning: true},
+		{ID: "c_drill", Time: now.Add(-time.Minute), DecoyKind: event.KindEnv, Severity: "low", Simulated: true},
+	} {
+		if _, err := f.st.Append(c); err != nil {
+			t.Fatal(i, err)
+		}
+	}
+	r, body := f.get(t, "/api/widget/history")
+	if r.StatusCode != 200 {
+		t.Fatal(r.StatusCode, body)
+	}
+	var rows []widgetLast
+	if err := json.Unmarshal([]byte(body), &rows); err != nil {
+		t.Fatal(err, body)
+	}
+	if len(rows) != 2 || rows[0].ID != "c_drill" || rows[1].ID != "c_old" || !rows[0].Simulated {
+		t.Fatalf("history: %+v", rows)
+	}
+	if got := rows[1].Chain; len(got) != 2 || got[1] != "node" {
+		t.Errorf("chain is outermost-first, reader last: %v", got)
+	}
+}
+
+func TestWidgetNotificationsSetting(t *testing.T) {
+	f := newWidgetFixture(t)
+	f.login(t)
+	if r, b := f.postJSON(t, "/api/widget/settings", `{"quiet":true}`, map[string]string{"Origin": f.srv.URL}); r.StatusCode != 200 || !strings.Contains(b, `"quiet":true`) {
+		t.Fatalf("%d %s", r.StatusCode, b)
+	}
+	if cfg, _ := config.Load(); !cfg.Quiet {
+		t.Error("quiet was not saved")
+	}
+}
+
+// The Paddock mark is the site's favicon, under both names.
+func TestFaviconIsTheMark(t *testing.T) {
+	f := newWidgetFixture(t)
+	f.login(t)
+	for _, p := range []string{"/favicon.svg", "/horse.svg"} {
+		r, body := f.get(t, p)
+		if r.StatusCode != 200 || !strings.Contains(body, `fill="#0e0c0a"`) || !strings.Contains(body, `fill="#ece6da"`) {
+			t.Errorf("%s: %d", p, r.StatusCode)
+		}
+	}
+}

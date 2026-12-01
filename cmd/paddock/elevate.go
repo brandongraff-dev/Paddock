@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -25,21 +26,11 @@ func elevateArgs(sub ...string) []string {
 	return append(a, sub...)
 }
 
-// elevateCommand builds the command that runs exe with args as an administrator.
+// elevateCommand builds the command that runs exe with args as an
+// administrator on macOS and Linux. (Windows needs no helper program: see
+// runElevatedWindows.)
 func elevateCommand(goos, exe string, args []string, tty bool, have func(string) bool) (string, []string) {
 	switch goos {
-	case "windows":
-		// Start-Process joins -ArgumentList elements with spaces and adds no
-		// quoting, so a profile path like C:\Users\John Smith would split.
-		// Build the one command line ourselves (CommandLineToArgvW rules) and
-		// pass it as a single PowerShell string.
-		var q []string
-		for _, a := range args {
-			q = append(q, winEscapeArg(a))
-		}
-		script := fmt.Sprintf("Start-Process -FilePath '%s' -ArgumentList '%s' -Verb RunAs -Wait -WindowStyle Hidden",
-			strings.ReplaceAll(exe, "'", "''"), strings.ReplaceAll(strings.Join(q, " "), "'", "''"))
-		return "powershell", []string{"-NoProfile", "-NonInteractive", "-Command", script}
 	case "darwin":
 		if !tty && have("osascript") {
 			parts := []string{shQuote(exe)}
@@ -87,26 +78,50 @@ func winEscapeArg(s string) string {
 	return b.String()
 }
 
+// winCommandLine joins args into one command line that CommandLineToArgvW
+// (and Go's runtime) reads back unchanged.
+func winCommandLine(args []string) string {
+	q := make([]string, len(args))
+	for i, a := range args {
+		q[i] = winEscapeArg(a)
+	}
+	return strings.Join(q, " ")
+}
+
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 
 func have(name string) bool { _, err := exec.LookPath(name); return err == nil }
 
 // runElevated re-runs paddock with sub as an administrator and waits.
 func runElevated(e *env, sub ...string) error {
-	name, argv := elevateCommand(runtime.GOOS, self(), elevateArgs(sub...), isTerminal(os.Stdin), have)
+	return runElevatedFrom(isTerminal(os.Stdin), sub...)
+}
+
+// errNoPrompt means there is no way to ask for rights from where we are (no
+// terminal and no graphical prompt helper).
+var errNoPrompt = errors.New("no way to ask for administrator rights here: open a terminal and run `paddock arm`")
+
+// runElevatedFrom is runElevated with the terminal question answered by the
+// caller: the widget passes tty=false so the graphical prompt is used even
+// when `paddock widget` was started from a terminal.
+func runElevatedFrom(tty bool, sub ...string) error {
+	if runtime.GOOS == "windows" {
+		return runElevatedWindows(guiExe(), elevateArgs(sub...))
+	}
+	name, argv := elevateCommand(runtime.GOOS, self(), elevateArgs(sub...), tty, have)
 	if !have(name) {
 		return fmt.Errorf("%s not found, so Paddock cannot ask for rights", name)
 	}
+	if name == "sudo" && !isTerminal(os.Stdin) {
+		return errNoPrompt
+	}
 	c := exec.Command(name, argv...)
 	c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
-	if runtime.GOOS == "windows" {
-		hideWindow(c)
-	}
 	return c.Run()
 }
 
 func svcSpec(dry bool, e *env) svc.Spec {
-	s := svc.Spec{Exe: self(), DryRun: dry, Out: e.out}
+	s := svc.Spec{Exe: guiExe(), DryRun: dry, Out: e.out}
 	if os.Getenv("PADDOCK_HOME") != "" {
 		s.Home = config.Home()
 	}
@@ -146,7 +161,24 @@ func waitDaemon(max time.Duration) bool {
 // human sentence describing how it ended up running.
 func startGuard(e *env, noElevate, yes bool) (string, error) {
 	if pid, ok := daemon.Running(); ok {
-		return fmt.Sprintf("already guarding (pid %d)", pid), nil
+		// A limited guard (started without rights, so not the service) is
+		// upgraded in place when rights are on offer; anything else stays.
+		i, _ := daemon.ReadInfo()
+		if i.Degraded == "" || noElevate || svc.Installed() {
+			return fmt.Sprintf("already guarding (pid %d)", pid), nil
+		}
+		if isElevated() {
+			replaceLimitedGuard()
+		} else {
+			fmt.Fprintln(e.out, "\n"+whyElevate)
+			if !yes && !confirm(e, "The guard is running without those rights. Upgrade it now?", false) {
+				return fmt.Sprintf("already guarding in limited mode (pid %d)", pid), nil
+			}
+			if err := runElevated(e, "svc-install", "--replace"); err != nil || !waitDaemon(10*time.Second) {
+				return fmt.Sprintf("still guarding in limited mode (pid %d): the upgrade did not succeed", pid), nil
+			}
+			return "running with full rights", nil
+		}
 	}
 	degraded := func(why string) (string, error) {
 		fmt.Fprintf(e.out, "\nHeads up: %s\nPaddock will run WITHOUT administrator rights. It will still notice that a decoy was read,\nbut it may not be able to say which process did it. Run `paddock arm` again later to upgrade.\n", why)

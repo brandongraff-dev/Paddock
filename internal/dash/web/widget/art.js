@@ -1,10 +1,17 @@
 /* Paddock widget art: the landing page's hero in miniature.
    Muybridge's 1878 gallop (public domain), thresholded to 132x49 one-bit
-   plates (same data as web/src/brand/horseFrames.ts, nine plates kept),
+   plates (same data as web/src/brand/horseFrames.ts, nine plates kept), plus
+   one standing plate drawn for Paddock,
    drawn as drifting digits over a soft body, with the dithered pixel-aurora
    wake streaming from the tail (web/src/brand/PixelField.tsx, wake mode).
    Dependency-free; the only illustration in the widget. Moods are changes of
-   this one picture: PaddockArt.create(canvas).set(mood) / .flare(). */
+   this one picture: PaddockArt.create(canvas).set(mood) / .run(on) / .flare().
+
+   Motion is deliberately calm. At rest the horse stands, and nothing in it
+   jumps: its digits stay put and a soft light drifts down them, and the wake
+   flows slowly as one body. The horse gallops, at a real gallop's pace and
+   in clean frames, only while something is happening (a test thief on the
+   loose, a catch), then gathers its legs and stands again. */
 (function () {
   'use strict';
   var COLS = 132, ROWS = 49, CELLS = COLS * ROWS;
@@ -16,27 +23,34 @@
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAH//AAAAAAAAAAAAAAAAAAAP//wAAAAAAAAAAAAAAAAAD///4AAAAAAAAAAAAAAAAAH///8AAAAAAAAAAAAAAAAAP///+AAAAAAAAAAAAAAAAAP////gAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAD///+D/4AAAAAD///+AA//////wAf8AAAAA/////////////gAB8AAAAP8P///////////AAAAAAAB/4f//////////+AAAAB////g///////////8AAAAP///8B///////////4AAAAH///gB///////////wAAAAH//gAB///////////gAAAAAAAAAD///////////wAAAAAAAAAD///////////wAAAAAAAAAD///////////wAAAAAAAAAH///////////4AAAAAAAAAf/+AH///////+AAAAAAAAf//wAAP///////gAAAAAAD//8AAAA///////4AAAAAAf//wAAAAAAA8fwD/AAAAAA/h/AAAAAAAAAPwAfwAAAAPwH8AAAAAAAAAHgAB+AAAA+APwAAAAAAAAAHgAAOAAAAAAfAAAAAAAAAAHgAAAAAAAAA8AAAAAAAAAAHgAAAAAAAABwAAAAAAAAAAHgAAAAAAAADgAAAAAAAAAAHgAAAAAAAAPAAAAAAAAAAADwAAAAAAAAcAAAAAAAAAAADwAAAAAAAB4AAAAAAAAAAABwAAAAAAADwAAAAAAAAAAABwAAAAAAA/AAAAAAAAAAAAAwAAAAAAA4AAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAH/8AAAAAAAAAAAAAAAAAAAf//AAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAAAAAAAAD///wAAAAAAAAAAAAAAAAAH///8AAAAAAAAAAAAAAAAAH///+AAAAAAAAAAAAAAAAAH////gAAAAAAAAAAAAAAAAH////4AAAAAAAAAAAAAAB///+H/8AAAAAH///4AAf/////4A/+AAAAD/////////////wAB8AAAAf/////////////gAAAHDAD/w////////////AAAAH///+B///////////+AAAAA///4D///////////8AAAAAP//gD///////////4AAAAAH/4AD///////////gAAAAAAAAAD///////////AAAAAAAAAAD//////////+AAAAAAAAAAD//////////+AAAAAAAAAAD///////////AAAAAAAAB////gH///////AAAAAAAAD///+AA///////AAAAAAAAH///4AAH//////wAAAAAAAP//gAAAAP/////8AAAAAAAf/wAAAAAAAH/AP+AAAAAAB/8AAAAAAAAD8AB/AAAAAAD/wAAAAAAAAH4AAfgAAAAH/8AAAAAAAAAPgAAHwAAAA//gAAAAAAAAAPAAAB8AAAD/8AAAAAAAAAA+AAAAeAAAAHgAAAAAAAAAB8AAAAPAAAAAAAAAAAAAAAB4AAAABwAAAAAAAAAAAAAABgAAAAA8AAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAB/wAAAAAAAAAAAAAAAAAAAf/8AAAAAAAAAAAAAAAAAAB///AAAAAAAAAAAAAAAAAAH///gAAAAAAAAAAAAAAAAAH///4AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAH//8//wAAAAAAAf/8AD//////wP/wAAAAAA/////n//////gAHAAAAAA/////////////AAAAAHgAP////////////+AAAAAH/P//P//////////+AAAAAB///8P//////////8AAAAAA///wf//////////4AAAAAA//+Af//////////gAAAAAAf/wAP//////////AAAAAAAH4AAP/////////+AAAAAAAAAAAH/////////8AAAAAAAAAAAD/////////8AAAAAAAAAD///////////8AAAAAAAAAH////h//////4AAAAAAAAAH///8AP/////wAAAAAAAAAP///gAB/////gAAAAAAAAAcHgAAAAAB//+AAAAAAAAAA4DgAAAAAAH/8AAAAAAAAABwBwAAAAAAP/8AAAAAAAAADwA4AAAAAAf74AAAAAAAAD/gA4AAAAAAfj4AAAAAAAAH/AA8AAAAAA/D4AAAAAAAADAAB4AAAAAB8B4AAAAAAAAAAADwAAAAAB4B4AAAAAAAAAAABgAAAAADwB4AAAAAAAAAAAAAAAAAABgB4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAP/4AAAAAAAAAAAAAAAAAAB//+AAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAP///8AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAf//wP/wAAAAAAAB//4D//////gACAAAAAAAAP//////////gAAAAAAAAAP///////////AAAAAA/f/////////////+AAAAAB///////////////+AAAAAB////7//////////8AAAAAB////D//////////8AAAAAB///4D//////////4AAAAAAf//gD//////////gAAAAAAP/wAD//////////AAAAAAAH8AAB/////////+AAAAAAAAAAAAf////////8AAAAAAAAAAAAP////////8AAAAAAAAAAAH/////////8AAAAAAAAAAB///4B/////4AAAAAAAAAAB///gAD////wAAAAAAAAAAA//+AAAB///AAAAAAAAAAAAP/4AAAAD/wAAAAAAAAAAAAD/wAAAAH/gAAAAAAAAAAAAB/4AAAAf/gAAAAAAAAAAAAA//gAAA//gAAAAAAAAAAAAAcH+AAP//gAAAAAAAAAAAAAeAfAAH//gAAAAAAAAAAAAAeAHgAH//gAAAAAAAAAAAAA+ADwAOH/gAAAAAAAAAAAAAeADwA8AAAAAAAAAAAAAAAAEAAwD4AAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="];
-  var REST = 2, HOLD = 5; // plate 4 (mid stride) and plate 7 (head up) of the original eleven
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAP/4AAAAAAAAAAAAAAAAAAB//+AAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAP///8AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAf//wP/wAAAAAAAB//4D//////gACAAAAAAAAP//////////gAAAAAAAAAP///////////AAAAAA/f/////////////+AAAAAB///////////////+AAAAAB////7//////////8AAAAAB////D//////////8AAAAAB///4D//////////4AAAAAAf//gD//////////gAAAAAAP/wAD//////////AAAAAAAH8AAB/////////+AAAAAAAAAAAAf////////8AAAAAAAAAAAAP////////8AAAAAAAAAAAH/////////8AAAAAAAAAAB///4B/////4AAAAAAAAAAB///gAD////wAAAAAAAAAAA//+AAAB///AAAAAAAAAAAAP/4AAAAD/wAAAAAAAAAAAAD/wAAAAH/gAAAAAAAAAAAAB/4AAAAf/gAAAAAAAAAAAAA//gAAA//gAAAAAAAAAAAAAcH+AAP//gAAAAAAAAAAAAAeAfAAH//gAAAAAAAAAAAAAeAHgAH//gAAAAAAAAAAAAA+ADwAOH/gAAAAAAAAAAAAAeADwA8AAAAAAAAAAAAAAAAEAAwD4AAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    // the standing plate: not Muybridge, drawn for Paddock to the same proportions (scripts/gen-stand-plate.py)
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAD/4AAAAAAAAAAAAAAAAAAAP/+AAAAAAAAAAAAAAAAAAA///wAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAH////AAAAAAAAAAAAAAAAAP////gAAAAAAAAAAAAAAAAf////4AAAAAAAAAAAAAAAB/////+AAAAAAAAAAAAAAAH//////AAAAAAAAAAH+AAA///+P//gAAAAAAAAH////////8D//gAAAAAAAB/////////4AB/AAAAAAAAD/////////4AAAAAAAAAAAH/////////wAAAAAAAAAAAP/////////gAAAAAAAAAAAP/////////gAAAAAAAAAAAf/////////AAAAAAAAAAAAf/////////AAAAAAAAAAAAf////////+AAAAAAAAAAAA/////////+AAAAAAAAAAAA+////////8AAAAAAAAAAAA+////////8AAAAAAAAAAAA+f///////4AAAAAAAAAAAA+f///////wAAAAAAAAAAAA+P///////wAAAAAAAAAAAA+P//8AD//wAAAAAAAAAAAA+H//4AD/fwAAAAAAAAAAAA8H//4AB+fwAAAAAAAAAAAA8H+/wAB+fgAAAAAAAAAAAA8H+/wAB+fgAAAAAAAAAAAA8D8fgAB+fgAAAAAAAAAAAA8D8fgAB+PgAAAAAAAAAAAAYD8fgAA+PgAAAAAAAAAAAAYB8PgAA8PAAAAAAAAAAAAAAB8PgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA+HwAAeHgAAAAAAAAAAAAAA+HwAA/HwAAAAAAAAAAAAAAMBgAAODgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="];
+  var REST = 2, HOLD = 5; // plate 4 (legs gathered) and plate 7 (head up) of the original eleven
   var N = B64.length;
+  var NG = N - 1;         // the gallop is plates 0..NG-1
+  var STAND = NG;         // the last plate: standing. It is the pose at rest
+  var POSE = STAND;
 
   var PLATES = B64.map(function (s) {
     var bin = atob(s), out = new Uint8Array(CELLS);
     for (var i = 0; i < CELLS; i++) out[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
     return out;
   });
-  // where the tail leaves the body, averaged over the plates (columns, rows)
-  var TAIL = (function () {
+  // where the tail leaves the body (columns, rows): averaged over the gallop
+  // plates, and separately for the standing plate, whose tail hangs
+  function tailOf(list) {
     var cx = 0, cy = 0;
-    PLATES.forEach(function (p) {
+    list.forEach(function (p) {
       var min = COLS;
       for (var r = 6; r < 30; r++) for (var c = 0; c < COLS; c++) if (p[r * COLS + c]) { if (c < min) min = c; break; }
       var sy = 0, n = 0;
       for (r = 4; r < 34; r++) for (c = min; c < min + 6; c++) if (p[r * COLS + c]) { sy += r; n++; }
       cx += min; cy += n ? sy / n : 14;
     });
-    return { c: cx / N, r: cy / N };
-  })();
+    return { c: cx / list.length, r: cy / list.length };
+  }
+  var TAIL = tailOf(PLATES.slice(0, NG)), TAIL_STAND = tailOf([PLATES[STAND]]);
 
   var BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
     3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
@@ -83,13 +97,26 @@
   }
 
   // What each mood does to the one picture.
+  //   drift  how fast the light moves down the digits   flow  how fast the wake flows
+  //   pose   the plate the horse holds
   var MOODS = {
-    calm: { heat: 0, sat: 1, gain: .8, drift: 1, cycle: 1, hold: -1, body: 1 },
-    alert: { heat: 1, sat: 1, gain: 1, drift: .5, cycle: 0, hold: HOLD, body: 1 },
-    degraded: { heat: 0, sat: 0, gain: .85, drift: .5, cycle: 1, hold: -1, body: 1 },
-    off: { heat: 0, sat: 0, gain: .34, drift: 0, cycle: 0, hold: REST, body: .5 }
+    calm: { heat: 0, sat: 1, gain: .8, drift: 1, flow: 1, pose: POSE, body: 1 },
+    alert: { heat: 1, sat: 1, gain: 1, drift: 1, flow: 1.6, pose: HOLD, body: 1 },
+    degraded: { heat: 0, sat: 0, gain: .85, drift: .6, flow: .7, pose: POSE, body: 1 },
+    off: { heat: 0, sat: 0, gain: .34, drift: 0, flow: 0, pose: POSE, body: .5 }
   };
-  var FPS = 3.2; // plates per second: a walk through the gallop, not the gallop
+  var GALLOP_FPS = 12;   // plates per second while running: the pace of a gallop, shown in clean frames
+  // How restless the picture is. 1 is the original, streaming version of each.
+  //   flow      wake speed                shear  how differently each row of the wake moves
+  //   contrast  how strongly the wake's streaks stand out
+  //   glyphs    'still' = digits stay put, light drifts over them; 'rain' = digits fall and swap
+  //   light     how fast that light drifts (0 = not at all)
+  var TUNE = { flow: 0.42, shear: 0.2, contrast: 0.75, glyphs: 'still', light: 1, pose: -1 };
+  if (window.PaddockArtTune) for (var tk in window.PaddockArtTune) TUNE[tk] = window.PaddockArtTune[tk]; // test hook
+  if (TUNE.pose >= 0) { MOODS.calm.pose = MOODS.degraded.pose = MOODS.off.pose = TUNE.pose; }
+  // each cell's own digit, for the still mode
+  var GLYPH = new Uint8Array(CELLS);
+  for (var gi = 0; gi < CELLS; gi++) GLYPH[gi] = Math.floor(hash(gi % COLS + 3, ((gi / COLS) | 0) + 7) * 10) % 10;
 
   function create(canvas) {
     var ctx = canvas.getContext('2d');
@@ -98,19 +125,24 @@
     var dprMax = 2;
     var w = 0, h = 0, dpr = 1, cw = 1, ch = 1, ox = 0, oy = 0;
     var mode = 'dark', ink = '236,230,218';
-    var cur = { heat: 0, sat: 1, gain: 1, drift: 1 };
+    var cur = { heat: 0, sat: 1, gain: 1, drift: 1, flow: 1 };
     var tgt = MOODS.calm;
-    var wts = new Float32Array(N); wts[REST] = 1;
-    var plate = 0, platePhase = 0, tick = 0, flareT = -1;
+    var wts = new Float32Array(N); wts[STAND] = 1;
+    var plate = REST, platePhase = REST, tick = 0, flareT = -1; // the gallop frame behind the standing one
+    var standW = 1;                      // how much of the picture is the standing plate (it dissolves in and out)
+    var tailC = TAIL_STAND.c, tailR = TAIL_STAND.r;
+    var wakeT = 0;                       // the wake's own clock, so its speed can change without a jump
+    var runOn = false, strideUntil = 0;  // galloping: while asked to, and for a stride or two after a catch
     var raf = 0, last = 0, running = false, visible = true;
     var atlas = null, gw = 1, gh = 1, bodies = null;
     var wake = null; // offscreen layer the aurora is painted on
     var small = null, smallCtx = null, img = null, THR = null;
     var acc = new Float32Array(CELLS);
     var CELL = 4, GAP = 1;
-    var LEVELS = 10;
+    var LEVELS = 20;
 
-    function isStatic() { return !!(reduce && reduce.matches); }
+    var stillPref = false; // the widget's own "reduce motion" switch
+    function isStatic() { return stillPref || !!(reduce && reduce.matches); }
 
     function readTheme() {
       var cs = getComputedStyle(document.documentElement);
@@ -125,7 +157,7 @@
       dpr = Math.min(window.devicePixelRatio || 1, dprMax);
       w = Math.max(1, r.width); h = Math.max(1, r.height);
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
-      var top = 40; // the title row sits over the top of the art
+      var top = 40; // the canvas reaches up under the title strip (widget.css)
       cw = Math.min(w * 0.6 / COLS, (h - top) * 0.6 / (ROWS * 1.61));
       ch = cw * 1.61;
       ox = w - cw * COLS - w * 0.04;
@@ -171,11 +203,11 @@
     function paintWake(time, flare) {
       var cols = small.width, rows = small.height, px = img.data, L = lut(mode);
       px.fill(0);
-      var wx = (ox + TAIL.c * cw) / w, wy = (oy + TAIL.r * ch) / h;
+      var wx = (ox + tailC * cw) / w, wy = (oy + tailR * ch) / h;
       var heat = Math.max(cur.heat, flare), sat = cur.sat, gain = cur.gain * (1 + 0.9 * flare);
       var span = 0.56 + 0.44 * heat;
       for (var j = 0; j < rows; j++) {
-        var ry = j / rows, rowsp = 0.6 + hash(j, 5) * 1.3;
+        var ry = j / rows, rowsp = 1.25 + (hash(j, 5) - 0.5) * 1.3 * TUNE.shear;
         for (var i = 0; i < cols; i++) {
           var rx = i / cols, dx = wx - rx;
           if (dx < -0.05) continue;
@@ -188,7 +220,7 @@
           var core = Math.exp(-off * off * 1.5);
           var head = Math.min(1, (dx + 0.05) / 0.07);
           var streak = vnoise(i * 0.035 + time * 0.0008 * rowsp, j * 0.33);
-          var env = core * Math.exp(-dxc * 0.85) * head * (0.45 + 1.1 * streak);
+          var env = core * Math.exp(-dxc * 0.85) * head * (1 - 0.55 * TUNE.contrast + 1.1 * TUNE.contrast * streak);
           var lit = env * 1.7 * gain - THR[j * cols + i] * 0.55;
           if (lit <= 0.02) continue;
           var tt = Math.min(0.82, Math.max(0.12, 0.8 - dxc * 0.95 + off * 0.05));
@@ -233,19 +265,28 @@
       }
       var sat = cur.sat, gainK = cur.gain;
       var ROWLEN = ROWS + 12;
+      var rain = TUNE.glyphs === 'rain';
       for (var c = 0; c < COLS; c++) {
-        var scroll = Math.floor(t * COL_SPEED[c]), x = ox + c * cw, cg = COL_GAIN[c];
-        var headPos = (scroll + COL_PHASE[c] * 3) % ROWLEN;
+        // rain: the digits fall a whole row at a time and swap as they go.
+        // still: each cell keeps its digit and the light slides over them.
+        var pos = t * COL_SPEED[c], scroll = Math.floor(pos), x = ox + c * cw, cg = COL_GAIN[c];
+        var headPos = ((rain ? scroll : pos) + COL_PHASE[c] * 3) % ROWLEN;
         for (var r = 0; r < ROWS; r++) {
           var ci = r * COLS + c, a0 = acc[ci];
           if (a0 < 0.04) continue;
           var edge = acc[ci - 1] < 0.5 || acc[ci + 1] < 0.5 || acc[ci - COLS] < 0.5 || acc[ci + COLS] < 0.5;
           var dist = (headPos - r + ROWLEN * 2) % ROWLEN;
-          var trail = dist < 10 ? 1 - dist / 12 : 0.28;
+          var trail;
+          if (rain) trail = dist < 10 ? 1 - dist / 12 : 0.28;
+          else {
+            // a soft bump of light: two rows to rise, ten to fall, no edge that pops
+            var ahead = ROWLEN - dist, lightUp = dist < 10 ? 1 - dist / 10 : ahead < 2 ? 1 - ahead / 2 : 0;
+            trail = 0.28 + 0.72 * lightUp * lightUp * (3 - 2 * lightUp);
+          }
           var a = Math.min(1, (edge ? 0.55 : 1) * (0.5 + 0.5 * cg) * (0.5 + 0.6 * trail)) * Math.min(1, a0) * gainK * (mode === 'light' ? 1.3 : 1);
           var lv = Math.min(LEVELS - 1, Math.round(a * LEVELS) - 1);
           if (lv < 0) continue;
-          ctx.drawImage(atlas, ((r + scroll + COL_PHASE[c]) % 10) * gw, lv * gh, gw, gh, x, oy + r * ch, cw, ch);
+          ctx.drawImage(atlas, (rain ? (r + scroll + COL_PHASE[c]) % 10 : GLYPH[ci]) * gw, lv * gh, gw, gh, x, oy + r * ch, cw, ch);
         }
       }
     }
@@ -261,39 +302,51 @@
         else fl = e < 0.2 ? e / 0.2 : Math.pow(Math.max(0, 1 - (e - 0.2) / 1.2), 2);
         fl *= 0.9;
       }
-      paintWake(now, fl);
+      paintWake(wakeT, fl);
       ctx.drawImage(wake, 0, 0, w, h);
       drawHorse(tick);
     }
 
     // ---- animation ----
+    // the gallop frame to stop on: the mood's own if it holds one, else the
+    // gathered frame, the nearest thing in a gallop to standing
+    function landing() { return tgt.pose < NG ? tgt.pose : REST; }
+    function galloping(now) {
+      // run while asked to, through the strides that follow a catch, and then
+      // on to the landing frame: the horse arrives, it never morphs mid-stride
+      return !isStatic() && (runOn || now < strideUntil || plate !== landing());
+    }
     function settled() {
       return cur.heat === tgt.heat && cur.sat === tgt.sat && cur.gain === tgt.gain && flareT < 0;
     }
-    function targetWeights() {
-      var t = new Float32Array(N);
-      if (tgt.hold >= 0) t[tgt.hold] = 1;
-      else t[plate] = 1;
-      return t;
-    }
-    function step(dt, snap) {
+    function step(dt, snap, now) {
       var kk = snap ? 1 : 1 - Math.exp(-dt / 0.35);
       ['heat', 'sat', 'gain'].forEach(function (key) {
-        cur[key] += (tgt[key === 'heat' ? 'heat' : key] - cur[key]) * kk;
+        cur[key] += (tgt[key] - cur[key]) * kk;
         if (Math.abs(cur[key] - tgt[key]) < 0.004) cur[key] = tgt[key];
       });
+      var run = !snap && galloping(now);
       cur.drift += (tgt.drift - cur.drift) * kk;
-      tick += dt * cur.drift * 0.5;
-      if (tgt.cycle) { platePhase += dt * FPS; plate = Math.floor(platePhase) % N; }
-      var tw = targetWeights(), kw = snap ? 1 : 1 - Math.exp(-dt / 0.1), sum = 0, k;
-      for (k = 0; k < N; k++) { wts[k] += (tw[k] - wts[k]) * kw; if (wts[k] < 0.004 && !tw[k]) wts[k] = 0; sum += wts[k]; }
-      for (k = 0; k < N; k++) wts[k] /= sum || 1;
+      cur.flow += ((run || flareT >= 0 ? 3 : tgt.flow) - cur.flow) * (snap ? 1 : 1 - Math.exp(-dt / 0.5));
+      tick += dt * cur.drift * 0.5 * TUNE.light;
+      wakeT += dt * 1000 * cur.flow * TUNE.flow;
+      if (run) { platePhase += dt * GALLOP_FPS; plate = Math.floor(platePhase) % NG; }
+      else { plate = landing(); platePhase = plate; }
+      // Within the gallop, one plate at a time, cut cleanly: a blend of two
+      // strides is a horse with eight legs. Standing is not a frame of the
+      // gallop, so the horse dissolves into and out of it, once, quickly.
+      var wantStand = !run && tgt.pose === STAND ? 1 : 0;
+      standW = snap ? wantStand : standW + (wantStand - standW) * (1 - Math.exp(-dt / 0.1));
+      if (Math.abs(standW - wantStand) < 0.012) standW = wantStand;
+      for (var k = 0; k < NG; k++) wts[k] = k === plate ? 1 - standW : 0;
+      wts[STAND] = standW;
+      tailC = TAIL.c + (TAIL_STAND.c - TAIL.c) * standW;
+      tailR = TAIL.r + (TAIL_STAND.r - TAIL.r) * standW;
     }
-    function animating() {
+    function animating(now) {
       if (isStatic()) return false;
-      if (tgt.cycle || tgt.drift || flareT >= 0 || !settled()) return true;
-      for (var k = 0; k < N; k++) if (Math.abs(wts[k] - (k === tgt.hold ? 1 : 0)) > 0.004) return true;
-      return cur.drift !== tgt.drift;
+      return tgt.drift > 0 || tgt.flow > 0 || flareT >= 0 || !settled() || galloping(now) || cur.drift > 0.01 || cur.flow > 0.01 ||
+        (standW > 0 && standW < 1);
     }
     function frame(now) {
       raf = 0;
@@ -301,21 +354,21 @@
       var dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
       if (now - last < 33) { raf = requestAnimationFrame(frame); return; }
       last = now;
-      step(dt, false);
+      step(dt, false, now);
       draw(now);
-      if (animating()) raf = requestAnimationFrame(frame); else running = false;
+      if (animating(now)) raf = requestAnimationFrame(frame); else running = false;
     }
     function kick() {
-      if (isStatic()) { step(1, true); draw(performance.now()); return; }
+      if (isStatic()) { step(1, true, 0); draw(performance.now()); return; }
       if (!running) { running = true; last = 0; }
       if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     }
-    function redraw() { layoutIfNeeded(); step(0, isStatic()); draw(performance.now()); kick(); }
+    function redraw() { layoutIfNeeded(); step(0, isStatic(), performance.now()); draw(performance.now()); kick(); }
     var sized = false;
     function layoutIfNeeded() { if (!sized) { layout(); sized = true; } }
 
     readTheme(); layout(); sized = true;
-    step(1, true); draw(0);
+    step(1, true, 0); draw(0);
     var ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(function () { layout(); draw(performance.now()); }) : null;
     if (ro) ro.observe(canvas);
     var io = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(function (e) { visible = e[0].isIntersecting; if (visible) kick(); }) : null;
@@ -327,8 +380,21 @@
     kick();
 
     return {
-      set: function (mood) { tgt = MOODS[mood] || MOODS.calm; if (isStatic()) { step(1, true); draw(performance.now()); } else kick(); },
-      flare: function () { if (isStatic()) return; flareT = performance.now(); if (tgt.heat > cur.heat) cur.heat = tgt.heat; kick(); },
+      set: function (mood) {
+        tgt = MOODS[mood] || MOODS.calm;
+        if (isStatic()) { step(1, true, 0); draw(performance.now()); } else kick();
+      },
+      // the horse gallops while something is in flight (a test thief on the loose)
+      run: function (on) { runOn = !!on; kick(); },
+      // a catch: the wake flares and the horse takes two strides, then lands
+      flare: function () {
+        if (isStatic()) return;
+        flareT = performance.now(); strideUntil = flareT + 2 * NG / GALLOP_FPS * 1000;
+        if (tgt.heat > cur.heat) cur.heat = tgt.heat;
+        kick();
+      },
+      // still(true) holds one frame, like the system's reduce-motion setting
+      still: function (on) { stillPref = !!on; if (isStatic()) { runOn = false; flareT = -1; strideUntil = 0; step(1, true, 0); draw(performance.now()); } else kick(); },
       theme: function () { readTheme(); draw(performance.now()); kick(); },
       // test hook: the flare envelope at an explicit age, so screenshots are deterministic
       _flareAt: function (ms) { flareT = performance.now() - ms; kick(); }

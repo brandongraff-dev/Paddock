@@ -7,8 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,6 +25,7 @@ type widgetOpts struct {
 	noTopmost  bool
 	noOpen     bool // print the URL, open nothing
 	loginStart bool // started by the sign-in task: honour widget_at_login, stay quiet
+	browser    bool // skip the native window and use a browser app window
 	atLogin    string
 }
 
@@ -35,6 +36,7 @@ func parseWidgetArgs(e *env, args []string) (widgetOpts, int, bool) {
 	noTop := fs.Bool("no-topmost", false, "do not keep the widget above other windows")
 	noOpen := fs.Bool("no-open", false, "just print the widget URL")
 	login := fs.Bool("login-start", false, "")
+	browser := fs.Bool("browser", false, "use a browser app window instead of the native widget window (Windows)")
 	atLogin := fs.String("at-login", "", "on|off: show the widget when you sign in (Windows)")
 	if pos, code, ok := parse(fs, args); !ok {
 		return o, code, false
@@ -53,7 +55,7 @@ func parseWidgetArgs(e *env, args []string) (widgetOpts, int, bool) {
 		fmt.Fprintln(e.err, "paddock widget: --at-login takes on or off")
 		return o, exitUsage, false
 	}
-	o = widgetOpts{corner: c, cornerSet: *corner != "", noTopmost: *noTop, noOpen: *noOpen, loginStart: *login, atLogin: *atLogin}
+	o = widgetOpts{corner: c, cornerSet: *corner != "", noTopmost: *noTop, noOpen: *noOpen, loginStart: *login, browser: *browser, atLogin: *atLogin}
 	return o, 0, true
 }
 
@@ -83,36 +85,37 @@ func serving(addr string) bool {
 	return true
 }
 
+// dashLink turns a path the widget page asked to open ("/", "/#/settings")
+// into a full dashboard URL that carries the token. Only local paths pass.
+func dashLink(cfg config.Config, path string) (string, bool) {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") || strings.ContainsAny(path, "\\\r\n ") {
+		return "", false
+	}
+	frag := ""
+	if i := strings.Index(path, "#"); i >= 0 {
+		path, frag = path[:i], path[i:]
+	}
+	if strings.Contains(path, "?") {
+		return "", false
+	}
+	return "http://" + cfg.ListenAddr + path + "?token=" + cfg.Token + frag, true
+}
+
 // ensureServing makes sure the dashboard (which hosts the widget page) is
 // reachable: the guard's own, another `paddock ui`, or, failing both, one we
-// serve ourselves until ctx ends. own=true means the caller must stay alive.
-func ensureServing(e *env, cfg config.Config) (ctx context.Context, stop context.CancelFunc, own bool, code int) {
-	ctx, stop = context.WithCancel(context.Background())
+// serve ourselves (ss is then non-nil and the caller must stay alive). The
+// self-served page can run first-time setup; the guard then takes the port.
+func ensureServing(e *env, cfg config.Config) (ss *selfServe, code int) {
 	if _, running := daemon.Running(); running || serving(cfg.ListenAddr) {
-		return ctx, stop, false, 0
+		return nil, 0
 	}
-	sctx, sstop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	st, ok := openStore(e)
-	if !ok {
-		sstop()
-		return ctx, stop, false, exitFail
+	ss = newSelfServe(e, cfg)
+	if err := ss.start(); err != nil {
+		fmt.Fprintln(e.err, err)
+		return nil, exitFail
 	}
-	ready := make(chan struct{})
-	errc := make(chan error, 1)
-	go func() {
-		errc <- daemon.ServeDashboard(sctx, daemon.DashOptions{Addr: cfg.ListenAddr, Token: cfg.Token, Store: st,
-			Config: func() config.Config { c, _ := config.Load(); return c }}, ready)
-	}()
-	select {
-	case <-ready:
-	case err := <-errc:
-		fmt.Fprintf(e.err, "could not serve the widget on %s: %v\n(Is another Paddock already using that port? Change listen_addr in %s.)\n", cfg.ListenAddr, err, filepath.Join(config.Home(), "config.json"))
-		sstop()
-		return ctx, stop, false, exitFail
-	}
-	fmt.Fprintln(e.out, "No background guard is running, so I am serving the widget myself (Test and Disarm need the guard: run `paddock arm`). Press Ctrl-C to close it.")
-	cancelBase := stop
-	return sctx, func() { sstop(); cancelBase() }, true, 0
+	fmt.Fprintln(e.out, "No guard is running yet, so I am serving the widget myself: press \"Set up\" in it (or run `paddock arm`). Ctrl-C closes it.")
+	return ss, 0
 }
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
@@ -239,31 +242,51 @@ func runWidget(e *env, o widgetOpts) int {
 		}
 		o.noTopmost = o.noTopmost || !cfg.WidgetTopmost
 	}
-	ctx, stop, own, code := ensureServing(e, cfg)
+	if !o.noOpen && !widget.IsOpen() && !o.browser && nativeWidgetAvailable() && launchNativeWidget(o) {
+		// the native window serves itself when no guard is running
+		fmt.Fprintln(e.out, "The Paddock widget is open.")
+		return exitOK
+	}
+	ss, code := ensureServing(e, cfg)
 	if code != 0 {
 		return code
 	}
-	defer stop()
+	if ss != nil {
+		defer ss.stop()
+	}
 	wait, ok := openWidget(e, cfg, o)
 	if !ok {
 		return exitFail
 	}
-	if own && !o.noOpen {
-		<-ctx.Done()
+	if ss != nil && !o.noOpen {
+		waitSelfServe(ss)
 		return exitOK
 	}
 	wait()
 	return exitOK
 }
 
-// showWidget is the double-click path: open the widget for an already
-// running guard and wait for the always-on-top step.
-func showWidget(e *env) {
-	cfg, err := config.Load()
-	if err != nil {
-		return
-	}
-	if wait, ok := openWidget(quiet(e), cfg, widgetOpts{corner: widget.BottomRight}); ok {
-		wait()
+// waitSelfServe keeps a self-serving widget process alive until it is
+// interrupted, a guard takes over the page, or (on Windows, where there may
+// be no console to press Ctrl-C in) the widget window has been closed.
+func waitSelfServe(ss *selfServe) {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	tick := time.NewTicker(3 * time.Second)
+	defer tick.Stop()
+	started := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ss.handed:
+			return
+		case <-tick.C:
+			if runtime.GOOS == "windows" && time.Since(started) > 30*time.Second && !widget.IsOpen() {
+				if st, _ := ss.State(); st != "running" {
+					return
+				}
+			}
+		}
 	}
 }
