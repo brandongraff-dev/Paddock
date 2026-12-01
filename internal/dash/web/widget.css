@@ -73,8 +73,8 @@ body.shake .stage{animation:shake .36s steps(6) 1}
 @keyframes shake{20%{transform:translate(-3px,1px)}40%{transform:translate(3px,-2px)}60%{transform:translate(-2px,2px)}80%{transform:translate(2px,0)}}
 
 /* pixel clouds drift in calm weather */
-.cloud{position:absolute;top:26px;left:-60px;width:4px;height:4px;background:var(--ink);opacity:.1;box-shadow:4px 0 var(--ink),8px 0 var(--ink),12px 0 var(--ink),16px 0 var(--ink),20px 0 var(--ink),24px 0 var(--ink),8px -4px var(--ink),12px -4px var(--ink),16px -4px var(--ink),12px -8px var(--ink),-4px 4px var(--ink),28px 4px var(--ink);animation:cloud 70s linear infinite;pointer-events:none}
-.cloud.c2{top:64px;opacity:.07;transform:scale(.7);animation-duration:110s;animation-delay:-48s}
+.cloud{position:absolute;top:26px;left:-60px;width:4px;height:4px;background:var(--ink);opacity:.17;box-shadow:4px 0 var(--ink),8px 0 var(--ink),12px 0 var(--ink),16px 0 var(--ink),20px 0 var(--ink),24px 0 var(--ink),8px -4px var(--ink),12px -4px var(--ink),16px -4px var(--ink),12px -8px var(--ink),-4px 4px var(--ink),28px 4px var(--ink);animation:cloud 70s linear infinite;pointer-events:none}
+.cloud.c2{top:64px;opacity:.1;transform:scale(.7);animation-duration:110s;animation-delay:-48s}
 body[data-mood=alert] .cloud,body[data-mood=caught] .cloud,body[data-mood=off] .cloud{opacity:.04}
 @keyframes cloud{from{left:-60px}to{left:360px}}
 
@@ -118,6 +118,7 @@ body[data-mood=alert] .say h1,body[data-mood=caught] .say h1{color:var(--ember)}
 .act.arm{background:var(--acc);color:var(--btnink);border-color:var(--acc);font-weight:600}
 .act.arm svg{color:var(--btnink)}
 .act.arm:hover:not(:disabled){background:var(--acc);filter:brightness(1.08)}
+.act.arm:hover:not(:disabled) svg{color:var(--btnink)}
 .act.sm{flex:none;height:32px;flex-direction:row;padding:0 12px;font-size:12px;gap:6px}
 .act.danger:hover:not(:disabled){border-color:var(--red)}
 .act.big{height:42px;padding:0 24px;flex:none;font-size:14px;background:var(--acc);color:var(--btnink);border-color:var(--acc);font-weight:600}
@@ -157,7 +158,7 @@ body[data-mood=alert] .say h1,body[data-mood=caught] .say h1{color:var(--ember)}
 .sw:disabled{opacity:.4;cursor:default}
 .hint{margin:10px 0 0;font-size:11.5px;color:var(--ink2)}
 .lnk{background:none;border:0;padding:0;color:var(--acc);text-decoration:underline;font:inherit;font-size:11.5px}
-.toast{position:absolute;z-index:30;left:50%;bottom:70px;transform:translateX(-50%);max-width:300px;padding:7px 12px;border-radius:9px;background:var(--ink);color:var(--bg);font:500 11.5px/1.3 var(--ui);text-align:center;animation:rise .18s var(--ease);box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.toast{position:absolute;z-index:30;left:50%;top:46px;transform:translateX(-50%);max-width:300px;padding:7px 12px;border-radius:9px;background:var(--ink);color:var(--bg);font:500 11.5px/1.3 var(--ui);text-align:center;animation:rise .18s var(--ease);box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .ns{padding:20px;color:var(--ink2)}
 
 /* the popup fallback page */
