@@ -3,8 +3,6 @@ import HorseMark from "./brand/HorseMark";
 import Wordmark from "./brand/Wordmark";
 import PixelField from "./brand/PixelField";
 import FooterScene from "./brand/FooterScene";
-import GallopTrail from "./brand/GallopTrail";
-import DitherRule from "./brand/DitherRule";
 import Download from "./landing/Download";
 import Faq from "./landing/Faq";
 import Showcase from "./landing/Showcase";
@@ -81,7 +79,6 @@ export default function Landing() {
         </p>
 
         <div className="lp-horse">
-          <GallopTrail className="lp-trail" />
           <DigitHorse body={0.42} />
         </div>
 
@@ -100,7 +97,6 @@ export default function Landing() {
         </footer>
       </section>
 
-      <DitherRule className="lp-rule-dither" />
       <Showcase />
       <HowItWorks />
 

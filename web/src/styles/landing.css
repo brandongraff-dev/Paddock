@@ -16,7 +16,7 @@
 /* ---------------- Hero ---------------- */
 .lp-hero {
   position: relative;
-  min-height: max(820px, 100svh);
+  min-height: max(740px, 100svh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
