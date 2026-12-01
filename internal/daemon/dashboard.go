@@ -13,6 +13,7 @@ import (
 	"github.com/brandongraff-dev/paddock/internal/event"
 	"github.com/brandongraff-dev/paddock/internal/fakeworld"
 	"github.com/brandongraff-dev/paddock/internal/planter"
+	"github.com/brandongraff-dev/paddock/internal/sim"
 	"github.com/brandongraff-dev/paddock/internal/store"
 )
 
@@ -23,6 +24,47 @@ type DashOptions struct {
 	Store  *store.Store
 	Config func() config.Config
 	Info   func() Info
+	// Pipeline, when set, lets the widget pause/resume the guard and run the
+	// fake thief in this process. Nil (a bare `paddock ui`) disables both.
+	Pipeline *Pipeline
+}
+
+// runDrill releases the harmless fake thief (internal/sim) from inside the
+// daemon and returns the catch it produced. It is what the widget's "Test it"
+// button runs; the simulation window lets backends that cannot name the
+// reader still file the catch as a drill.
+func runDrill(ctx context.Context, st *store.Store) (event.Catch, error) {
+	m, err := planter.LoadManifest()
+	if err != nil {
+		return event.Catch{}, ErrNotArmed
+	}
+	seen := map[string]bool{}
+	if all, _ := st.List(0); all != nil {
+		for _, c := range all {
+			seen[c.ID] = true
+		}
+	}
+	MarkTest(30 * time.Second)
+	defer ClearTest()
+	if err := sim.Run(ctx, m, io.Discard); err != nil {
+		return event.Catch{}, err
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		if all, _ := st.List(20); all != nil {
+			for _, c := range all {
+				if !seen[c.ID] && c.Simulated {
+					return c, nil
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return event.Catch{}, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return event.Catch{}, errors.New("the test thief read a decoy but no catch appeared (run `paddock doctor`)")
 }
 
 // ServeDashboard serves the dashboard (internal/dash) on a loopback address
@@ -59,12 +101,19 @@ func ServeDashboard(ctx context.Context, o DashOptions, ready chan<- struct{}) e
 			if _, err := planter.LoadManifest(); err == nil {
 				si.Armed = true
 			}
+			if o.Pipeline != nil {
+				si.Paused = o.Pipeline.Paused()
+			}
 			if o.Info != nil {
 				i := o.Info()
 				si.Watcher, si.Degraded, si.FakeWorld, si.Version = i.Watcher, i.Degraded, i.FakeWorld, i.Version
 			}
 			return si
 		},
+	}
+	if o.Pipeline != nil {
+		deps.SetArmed = func(armed bool) error { o.Pipeline.SetPaused(!armed); return nil }
+		deps.Test = func(ctx context.Context) (event.Catch, error) { return runDrill(ctx, o.Store) }
 	}
 	ln, err := net.Listen("tcp", o.Addr)
 	if err != nil {

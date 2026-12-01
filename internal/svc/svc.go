@@ -50,6 +50,10 @@ const (
 	PlistPath = "/Library/LaunchDaemons/dev.openpaddock.paddock.plist"
 	PlistName = "dev.openpaddock.paddock"
 	TaskName  = "Paddock"
+	// WidgetTaskName is the second logon task: it runs `paddock widget
+	// --login-start` as the signed-in user (never elevated) so the widget can
+	// appear in the corner at sign-in. The command itself checks widget_at_login.
+	WidgetTaskName = "Paddock Widget"
 )
 
 // ---- rendering (pure, testable anywhere) ----
@@ -145,6 +149,32 @@ func winTaskScript(s Spec) string {
 	}, "; ")
 }
 
+// winWidgetTaskScript registers the non-elevated sign-in task for the widget.
+// It is delayed 20 seconds so the guard's own task has time to start first.
+func winWidgetTaskScript(s Spec) string {
+	return strings.Join([]string{
+		`$ErrorActionPreference='Stop'`,
+		`$me=[Security.Principal.WindowsIdentity]::GetCurrent().Name`,
+		`$a=New-ScheduledTaskAction -Execute ` + psq(s.Exe) + ` -Argument ` + psq(winWidgetArgs(s)),
+		`$t=New-ScheduledTaskTrigger -AtLogOn -User $me; $t.Delay='PT20S'`,
+		`$set=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew`,
+		`$p=New-ScheduledTaskPrincipal -UserId $me -LogonType Interactive -RunLevel Limited`,
+		`Register-ScheduledTask -TaskName ` + psq(WidgetTaskName) + ` -Action $a -Trigger $t -Settings $set -Principal $p -Force | Out-Null`,
+	}, "; ")
+}
+
+// winWidgetArgs is the widget task's argument string.
+func winWidgetArgs(s Spec) string {
+	var c string
+	if s.Home != "" {
+		c += `--paddock-home "` + s.Home + `" `
+	}
+	if s.UserHome != "" {
+		c += `--paddock-userhome "` + s.UserHome + `" `
+	}
+	return c + "widget --login-start"
+}
+
 // PlanInstall returns the install steps for goos.
 func PlanInstall(goos string, s Spec) ([]Step, error) {
 	switch goos {
@@ -167,6 +197,7 @@ func PlanInstall(goos string, s Spec) ([]Step, error) {
 		return []Step{
 			{Desc: "create the logon task (highest rights, no time limit, runs on battery)", Cmd: []string{"powershell", "-NoProfile", "-NonInteractive", "-Command", winTaskScript(s)}},
 			{Desc: "start it now", Cmd: []string{"schtasks", "/Run", "/TN", TaskName}},
+			{Desc: "create the widget's sign-in task (runs as you, not elevated; shows the widget only if widget_at_login is on)", Cmd: []string{"powershell", "-NoProfile", "-NonInteractive", "-Command", winWidgetTaskScript(s)}, Optional: true},
 		}, nil
 	}
 	return nil, ErrNoManager
@@ -190,6 +221,7 @@ func PlanUninstall(goos string, s Spec) ([]Step, error) {
 		return []Step{
 			{Desc: "stop the task", Cmd: []string{"schtasks", "/End", "/TN", TaskName}, Optional: true},
 			{Desc: "delete the logon task", Cmd: []string{"schtasks", "/Delete", "/F", "/TN", TaskName}, Optional: true},
+			{Desc: "delete the widget's sign-in task", Cmd: []string{"schtasks", "/Delete", "/F", "/TN", WidgetTaskName}, Optional: true},
 		}, nil
 	}
 	return nil, ErrNoManager

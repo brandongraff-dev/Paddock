@@ -23,6 +23,11 @@ type Config struct {
 	LLMProvider   string    `json:"llm_provider"`   // "", "anthropic"
 	LLMKeyEnv     string    `json:"llm_key_env"`    // env var that holds the user's API key
 	Quiet         bool      `json:"quiet"`          // no desktop notifications
+
+	// The desktop widget (`paddock widget`).
+	WidgetAtLogin bool   `json:"widget_at_login"` // show the widget when you sign in (set by the Windows Setup.exe first run; off elsewhere)
+	WidgetCorner  string `json:"widget_corner"`   // br (default), bl, tr or tl
+	WidgetTopmost bool   `json:"widget_topmost"`  // keep the widget above other windows (Windows only; best effort)
 }
 
 // Home returns the Paddock state directory: $PADDOCK_HOME or ~/.paddock.
@@ -55,7 +60,8 @@ func path() string { return filepath.Join(Home(), "config.json") }
 func Default() Config {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
-	return Config{ListenAddr: "127.0.0.1:7878", Token: hex.EncodeToString(b), Redact: true}
+	return Config{ListenAddr: "127.0.0.1:7878", Token: hex.EncodeToString(b), Redact: true,
+		WidgetCorner: "br", WidgetTopmost: true}
 }
 
 // Load reads the config, creating it with defaults on first run.

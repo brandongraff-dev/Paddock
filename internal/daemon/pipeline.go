@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/brandongraff-dev/paddock/internal/attrib"
@@ -54,6 +55,8 @@ type Pipeline struct {
 	LearningCap time.Time
 
 	ign *Ignore
+
+	paused atomic.Bool // the widget's Disarm: bites are dropped until Resume (in memory, so a restart re-arms)
 
 	mu       sync.Mutex
 	lastReal struct {
@@ -134,6 +137,9 @@ func (p *Pipeline) decoyFor(path string) (event.Decoy, bool) {
 // Handle processes one bite. It returns the stored catch and true, or false
 // when the bite was dropped (own process, ignore list, unknown path).
 func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
+	if p.paused.Load() {
+		return event.Catch{}, false
+	}
 	if b.PID != 0 && p.OwnPID != 0 && b.PID == p.OwnPID {
 		return event.Catch{}, false
 	}
@@ -221,6 +227,14 @@ func (p *Pipeline) Handle(b event.Bite) (event.Catch, bool) {
 	}
 	return stored, true
 }
+
+// SetPaused stops (true) or resumes (false) recording catches. Decoys stay
+// planted; this is the widget's Disarm/Arm toggle. It is deliberately not
+// persisted: restarting the guard always re-arms it.
+func (p *Pipeline) SetPaused(v bool) { p.paused.Store(v) }
+
+// Paused reports whether catches are currently being dropped.
+func (p *Pipeline) Paused() bool { return p.paused.Load() }
 
 // Run consumes bites until ctx ends or in closes.
 func (p *Pipeline) Run(ctx context.Context, in <-chan event.Bite) {

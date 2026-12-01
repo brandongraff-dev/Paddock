@@ -39,6 +39,7 @@ type StatusInfo struct {
 	Degraded  string `json:"degraded"` // hint when the best backend is not running ("" = fine)
 	FakeWorld bool   `json:"fake_world"`
 	Version   string `json:"version"`
+	Paused    bool   `json:"paused"` // the widget's Disarm: decoys stay planted but nothing is recorded
 }
 
 // Deps are the dashboard's dependencies. Nil funcs are tolerated.
@@ -50,6 +51,11 @@ type Deps struct {
 	Replay   func(sessionID string) (event.Session, bool)
 	Cast     func(sessionID string, w io.Writer) error
 	Version  string
+
+	// Widget actions. Nil means "no guard in this process" and the widget
+	// is told so (501) instead of pretending.
+	Test     func(ctx context.Context) (event.Catch, error) // run the harmless fake thief and return its catch
+	SetArmed func(armed bool) error                         // resume or pause recording catches
 }
 
 const cookieName = "paddock_token"

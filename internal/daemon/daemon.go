@@ -165,7 +165,7 @@ func Run(ctx context.Context, o Options) error {
 	// dashboard
 	go func() {
 		err := ServeDashboard(ctx, DashOptions{Addr: cfg.ListenAddr, Token: cfg.Token, Store: st,
-			Config: loadCfg, Info: info}, nil)
+			Config: loadCfg, Info: info, Pipeline: pl}, nil)
 		if err != nil {
 			logf("dashboard stopped: %v", err)
 		}

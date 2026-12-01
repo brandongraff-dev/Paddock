@@ -47,6 +47,7 @@ func (s *server) routes() {
 	m.HandleFunc("GET /api/settings", s.getSettings)
 	m.HandleFunc("POST /api/settings", s.postSettings)
 	m.HandleFunc("GET /api/stream", s.stream)
+	s.widgetRoutes()
 	m.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) })
 }
 

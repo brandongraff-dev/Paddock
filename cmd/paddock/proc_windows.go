@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 const (
@@ -26,6 +27,24 @@ func isElevated() bool { return windows.GetCurrentProcessToken().IsElevated() }
 // detach starts the child with no console, outliving us.
 func detach(c *exec.Cmd) {
 	c.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: detachedProcess | createNoWindow | createNewProcessGrp}
+}
+
+// detachGUI starts a graphical app (a browser window) that outlives us. It
+// must not set HideWindow: that would hide the app's own first window.
+func detachGUI(c *exec.Cmd) {
+	c.SysProcAttr = &syscall.SysProcAttr{CreationFlags: detachedProcess | createNewProcessGrp}
+}
+
+// installerWantsWidgetAtLogin is true when Setup.exe recorded that the user
+// chose to see the widget at sign-in (the default choice in the installer).
+func installerWantsWidgetAtLogin() bool {
+	k, err := registry.OpenKey(registry.LOCAL_MACHINE, `Software\Paddock`, registry.QUERY_VALUE)
+	if err != nil {
+		return false
+	}
+	defer k.Close()
+	v, _, err := k.GetStringValue("WidgetAtLogin")
+	return err == nil && v == "1"
 }
 
 func hideWindow(c *exec.Cmd) {

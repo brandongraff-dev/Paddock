@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/brandongraff-dev/paddock/internal/config"
+	"github.com/brandongraff-dev/paddock/internal/widget"
 )
 
 func sandbox(t *testing.T) *env {
@@ -230,5 +231,93 @@ func TestWindowsElevationQuotesSpaces(t *testing.T) {
 		[]string{"--paddock-home", `C:\Users\John Smith\.paddock`, "app-run"}, true, func(string) bool { return true })
 	if !strings.Contains(a[3], `-ArgumentList '--paddock-home "C:\Users\John Smith\.paddock" app-run'`) {
 		t.Fatal(a[3])
+	}
+}
+
+func TestWidgetCommandParsing(t *testing.T) {
+	e := sandbox(t)
+	o, code, ok := parseWidgetArgs(e, nil)
+	if !ok || code != 0 || o.cornerSet || o.corner != "br" || o.noTopmost {
+		t.Fatalf("defaults: %+v %d %v", o, code, ok)
+	}
+	o, _, ok = parseWidgetArgs(e, []string{"--corner", "tl", "--no-topmost", "--no-open"})
+	if !ok || o.corner != "tl" || !o.cornerSet || !o.noTopmost || !o.noOpen {
+		t.Fatalf("flags: %+v", o)
+	}
+	o, _, ok = parseWidgetArgs(e, []string{"--corner=BL"})
+	if !ok || o.corner != "bl" {
+		t.Fatalf("%+v", o)
+	}
+	for _, bad := range [][]string{{"--corner", "middle"}, {"--at-login", "maybe"}, {"extra"}, {"--bogus"}} {
+		e = sandbox(t)
+		if _, code, ok := parseWidgetArgs(e, bad); ok || code != exitUsage {
+			t.Errorf("%v: ok=%v code=%d", bad, ok, code)
+		}
+	}
+	// reachable through run(), and listed in help
+	e = sandbox(t)
+	if c := run(e, []string{"widget", "--corner", "x"}); c != exitUsage {
+		t.Errorf("run widget bad corner: %d", c)
+	}
+	e = sandbox(t)
+	run(e, []string{"help"})
+	if !strings.Contains(out(e), "widget") {
+		t.Error("help should list widget")
+	}
+}
+
+func TestWidgetAtLoginFlag(t *testing.T) {
+	e := sandbox(t)
+	if c := run(e, []string{"widget", "--at-login", "on"}); c != exitOK {
+		t.Fatal(c, errs(e))
+	}
+	if cfg, _ := config.Load(); !cfg.WidgetAtLogin {
+		t.Error("not saved")
+	}
+	if c := run(e, []string{"widget", "--at-login", "off"}); c != exitOK {
+		t.Fatal(c)
+	}
+	if cfg, _ := config.Load(); cfg.WidgetAtLogin {
+		t.Error("not cleared")
+	}
+	// the sign-in task exits quietly when the user turned the widget off
+	if c := run(e, []string{"widget", "--login-start"}); c != exitOK {
+		t.Errorf("login-start when off: %d", c)
+	}
+}
+
+func TestWidgetLaunchPlanUsesConfigAndFlags(t *testing.T) {
+	sandbox(t)
+	cfg := config.Default()
+	cfg.Token, cfg.ListenAddr, cfg.WidgetCorner = "TOK", "127.0.0.1:7878", "tr"
+	we := widget.Env{GOOS: "linux", Getenv: func(string) string { return "" }, Exists: func(string) bool { return false },
+		LookPath: func(n string) (string, error) {
+			if n == "chromium" {
+				return "/usr/bin/chromium", nil
+			}
+			return "", os.ErrNotExist
+		}}
+	work := widget.Rect{W: 1920, H: 1080}
+	l := buildWidgetLaunch(cfg, widgetOpts{}, we, work, nil)
+	if l.Exe != "/usr/bin/chromium" || l.X != 1920-340-16 || l.Y != 16 {
+		t.Errorf("config corner tr: %+v", l)
+	}
+	if !strings.HasPrefix(l.Args[0], "--app=http://127.0.0.1:7878/widget?token=TOK") {
+		t.Errorf("url: %v", l.Args)
+	}
+	l = buildWidgetLaunch(cfg, widgetOpts{corner: widget.BottomLeft, cornerSet: true}, we, work, &widget.Geometry{X: 300, Y: 300, W: 340, H: 460})
+	if l.X != 16 || l.Y != 1080-460-16 {
+		t.Errorf("--corner must beat the saved spot: %+v", l)
+	}
+	l = buildWidgetLaunch(cfg, widgetOpts{}, we, work, &widget.Geometry{X: 300, Y: 300, W: 340, H: 460})
+	if l.X != 300 || l.Y != 300 {
+		t.Errorf("saved spot ignored: %+v", l)
+	}
+}
+
+func TestUIWidgetAliasNoOpen(t *testing.T) {
+	e := sandbox(t)
+	if c := run(e, []string{"ui", "--widget", "--no-open"}); c != exitOK && !strings.Contains(out(e)+errs(e), "widget") {
+		t.Fatalf("%d %q %q", c, out(e), errs(e))
 	}
 }

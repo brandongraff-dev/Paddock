@@ -149,7 +149,7 @@ export default function FooterScene({ className, cell = 5 }: { className?: strin
     };
     const im = new Image();
     im.onload = () => paint();
-    im.src = "/cliff-final.png";
+    im.src = "/cliff-final.webp";
     riderImg.current = im;
     paint();
     let t = 0;

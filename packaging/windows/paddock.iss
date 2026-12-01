@@ -39,18 +39,20 @@ ChangesEnvironment=yes
 WelcomeLabel1=Welcome to the Paddock
 WelcomeLabel2=Paddock plants a few fake credentials on this PC and tells you if anything touches them.%n%nIt only ever creates new decoy files. It never edits or deletes yours, sends nothing anywhere, and uninstalling removes every decoy it made.%n%nLet's get the stable door sorted.
 FinishedHeadingLabel=Gate's shut. Horse is home.
-FinishedLabel=Paddock is installed. Open it from the Start menu to arm your decoys.
+FinishedLabel=Paddock is installed. Open it from the Start menu: it arms your decoys once, then a little widget appears in the corner of your screen.
 
 [Tasks]
 Name: "addtopath"; Description: "Add paddock to PATH (so you can type ""paddock"" in a terminal)"; GroupDescription: "Extras:"
+Name: "widgetlogin"; Description: "Show the little Paddock widget in the corner when I sign in"; GroupDescription: "Extras:"
 
 [Files]
 Source: "{#SourceExe}"; DestDir: "{app}"; DestName: "paddock.exe"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-; No arguments: paddock.exe's double-click mode takes it from here.
-Name: "{group}\Paddock"; Filename: "{app}\paddock.exe"; IconFilename: "{app}\paddock.exe"
+; No arguments: paddock.exe's double-click mode takes it from here. The first run arms the
+; decoys; every run after that just opens the little widget (the same as `paddock widget`).
+Name: "{group}\Paddock"; Filename: "{app}\paddock.exe"; IconFilename: "{app}\paddock.exe"; Comment: "Open the Paddock widget (the first run arms your decoys)"
 Name: "{group}\Uninstall Paddock"; Filename: "{uninstallexe}"
 
 ; No autostart entry: `paddock arm` registers an elevated logon task, and a second,
@@ -58,9 +60,11 @@ Name: "{group}\Uninstall Paddock"; Filename: "{uninstallexe}"
 [Registry]
 ; Remember whose decoys these are, so uninstall (which may run as a different admin) can find them.
 Root: HKLM; Subkey: "Software\Paddock"; ValueType: string; ValueName: "UserProfile"; ValueData: "{%USERPROFILE}"; Flags: uninsdeletekey
+; The first run reads this to set widget_at_login in the user's config (off for a portable paddock.exe).
+Root: HKLM; Subkey: "Software\Paddock"; ValueType: string; ValueName: "WidgetAtLogin"; ValueData: "1"; Flags: uninsdeletekey; Tasks: widgetlogin
 
 [Run]
-Filename: "{app}\paddock.exe"; Description: "Open Paddock now"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "{app}\paddock.exe"; Description: "Open the Paddock widget now"; Flags: nowait postinstall skipifsilent runasoriginaluser
 
 [UninstallRun]
 ; Remove every decoy (and only the decoys) before the binary goes away.

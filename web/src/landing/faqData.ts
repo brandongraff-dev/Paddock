@@ -1,26 +1,34 @@
 export const FAQ: [string, string][] = [
   [
-    "Is it legal to run?",
-    "Yes, against assets you own or are explicitly authorised to assess. Paddock checks every request against your scope at several layers, asks you to prove control of a domain before it is treated as in scope, and writes every decision to a tamper-evident audit log. Never point it at anything else."
+    "Does it catch everything?",
+    "No. Paddock is a tripwire, not a wall. It only catches things that read one of its decoys: a poisoned npm or pip package, a rogue AI agent, malware that sweeps for keys. Something that never touches a decoy will not trip it, so keep your other defences."
   ],
   [
-    "Does it attack or exploit anything?",
-    "No. It has no exploit framework, no payload delivery, no credential attacks and no evasion. Dangerous scan categories are blocked in code, and default-credential risk is found by recognising the product, never by trying passwords."
+    "What rights does it need?",
+    "Root on macOS and Linux, Administrator on Windows. That is what lets it see which process opened a decoy, and name it along with its parents. Without those rights it falls back to a degraded mode that can notice a decoy was read but not who read it."
   ],
   [
-    "How is this different from a vulnerability scanner?",
-    "A scanner hands you a list. Paddock builds a graph of your assets and the weaknesses on them, then walks it to show the paths an attacker could take from the internet to something that matters. Related findings are folded into one ranked story, each with the reason it ranks where it does."
+    "Will it cause false alarms?",
+    "Rarely. Backup tools, indexers and antivirus scans do read files, so Paddock ships with a built-in ignore list, starts with a 24-hour learning mode, and weighs severity by who the parent process is. A shell you typed into counts for less than a package script nobody asked for."
+  ],
+  [
+    "Is it antivirus?",
+    "No. It does not scan files, block anything or clean anything up. It plants decoys and tells you when something reads them, with the name of the process."
   ],
   [
     "Where does my data go?",
-    "Paddock runs on your own infrastructure and keeps findings in your own database. It reaches out only to public data sources (such as certificate logs, DNS and vulnerability feeds) and to services you configure yourself, such as chat, ticketing or an LLM."
-  ],
-  [
-    "Is it ready for production?",
-    "It is early. The core pipeline works end to end and has a broad automated test suite, but it has been validated mostly on synthetic data and one live reference host. Run it in the hardened profile, read the security policy, and treat its risk scores as a starting point."
+    "Nowhere. Everything stays on your machine and there is no telemetry. The only thing that ever leaves is an alert to a webhook, and only if you set one."
   ],
   [
     "What does it cost?",
-    "Self-hosting the Community edition is free under the AGPL-3.0. Paid editions with enterprise features and support are planned."
+    "Nothing. Paddock is free and open source under the Apache-2.0 license."
+  ],
+  [
+    "How do I remove it?",
+    "Run paddock disarm. It removes exactly the decoys it planted and nothing else, then you can uninstall the binary."
+  ],
+  [
+    "What is coming in v2?",
+    "A fake localhost world: decoy services that answer like the real thing and record what a thief does once they use a stolen decoy."
   ]
 ];

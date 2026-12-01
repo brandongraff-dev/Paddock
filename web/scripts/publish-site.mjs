@@ -9,11 +9,9 @@ const dist = path.resolve(here, "../dist");
 const site = path.resolve(here, "../../site");
 if (!fs.existsSync(path.join(dist, "index.html"))) throw new Error("run `npm run build` first");
 
-// First-pass hand-written files that this build supersedes.
-for (const f of ["styles.css", "app.js", "caught-sample.svg", "og.svg"]) fs.rmSync(path.join(site, f), { force: true });
-// Previous build output (hashed assets) so stale bundles do not pile up.
+// Previous build output (hashed assets, last build's font copies) so stale bundles do not pile up.
 fs.rmSync(path.join(site, "assets"), { recursive: true, force: true });
-fs.rmSync(path.join(site, "plates"), { recursive: true, force: true });
+fs.rmSync(path.join(site, "fonts"), { recursive: true, force: true });
 
 const KEEP = new Set(["CNAME", "robots.txt", "sitemap.xml", "_headers", "404.html", "install.sh", "install.ps1"]);
 function copy(src, dst) {
@@ -27,10 +25,8 @@ function copy(src, dst) {
 }
 copy(dist, site);
 
-// The 404 page is static and cannot reference hashed assets, so it gets stable copies of the display font.
+// The 404 page is static and cannot reference hashed assets, so it gets a stable copy of the display font.
 const fontSrc = path.resolve(here, "../node_modules/@fontsource-variable/newsreader/files");
 fs.mkdirSync(path.join(site, "fonts"), { recursive: true });
-for (const [from, to] of [["newsreader-latin-wght-normal.woff2", "newsreader-wght.woff2"], ["newsreader-latin-wght-italic.woff2", "newsreader-wght-italic.woff2"]]) {
-  fs.copyFileSync(path.join(fontSrc, from), path.join(site, "fonts", to));
-}
+fs.copyFileSync(path.join(fontSrc, "newsreader-latin-opsz-normal.woff2"), path.join(site, "fonts", "newsreader-opsz.woff2"));
 console.log("site/ updated from web/dist");

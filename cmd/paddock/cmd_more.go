@@ -328,8 +328,12 @@ func cmdReplay(e *env, args []string) int {
 func cmdUI(e *env, args []string) int {
 	fs := newFlags(e, "ui")
 	noOpen := fs.Bool("no-open", false, "just print the URL")
+	asWidget := fs.Bool("widget", false, "open the little desktop widget instead (same as `paddock widget`)")
 	if _, code, ok := parse(fs, args); !ok {
 		return code
+	}
+	if *asWidget {
+		return runWidget(e, widgetOpts{corner: "br", noOpen: *noOpen})
 	}
 	cfg, err := config.Load()
 	if err != nil {
