@@ -5,14 +5,15 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var body = document.body;
+  var SVGNS = 'http://www.w3.org/2000/svg';
   var st = null;            // last status from the server
   var live = false;         // SSE connected
-  var stamped = {};         // catch id -> ms when its stamp started
-  var stampMS = 4200;       // how long CAUGHT stays before the horse settles
+  var announced = {};       // catch id -> ms when its flare played
+  var HEADLINE_MS = 6000;   // how long the "just caught" wording stays before it settles
   var testing = false;
-  var sheet = null;         // 'details' | 'settings' | null
-  var toastT = 0, confirmT = 0, stampT = 0;
-  var haveHorse = false;
+  var sheet = null;         // 'details' | 'settings' | 'confirm' | null
+  var toastT = 0, confirmT = 0, headT = 0, closeT = 0;
+  var art = null;
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- tiny helpers ---------- */
@@ -21,6 +22,15 @@
     if (cls) e.className = cls;
     if (text != null) e.textContent = text;
     return e;
+  }
+  function icon(id, cls) {
+    var s = document.createElementNS(SVGNS, 'svg');
+    s.setAttribute('class', cls || 'ic');
+    s.setAttribute('aria-hidden', 'true');
+    var u = document.createElementNS(SVGNS, 'use');
+    u.setAttribute('href', '#' + id);
+    s.appendChild(u);
+    return s;
   }
   function api(path, opt) {
     opt = opt || {};
@@ -31,7 +41,7 @@
         var j = null;
         try { j = t ? JSON.parse(t) : null; } catch (e) { /* not JSON */ }
         if (!r.ok) {
-          var err = new Error((j && j.error) || (r.status === 401 ? 'session expired: reopen the widget' : 'error ' + r.status));
+          var err = new Error((j && j.error) || (r.status === 401 ? 'Session expired. Reopen the widget.' : 'Error ' + r.status));
           err.status = r.status;
           throw err;
         }
@@ -47,6 +57,7 @@
   function toast(msg, ms) {
     var t = $('toast');
     t.textContent = msg;
+    t.classList.toggle('in-sheet', sheet === 'details' || sheet === 'settings');
     t.hidden = false;
     clearTimeout(toastT);
     toastT = setTimeout(function () { t.hidden = true; }, ms || 2600);
@@ -62,179 +73,139 @@
     var d = Math.floor(h / 24);
     return d === 1 ? 'yesterday' : d + ' days ago';
   }
+  function count(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+  function cap1(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
-  /* ---------- the horse ---------- */
-  var SVGNS = 'http://www.w3.org/2000/svg';
-  function buildHorse(data) {
-    var svg = document.createElementNS(SVGNS, 'svg');
-    svg.setAttribute('viewBox', '0 0 16 16');
-    svg.setAttribute('shape-rendering', 'crispEdges');
-    svg.setAttribute('aria-hidden', 'true');
-    var gBody = document.createElementNS(SVGNS, 'g');
-    var gHead = document.createElementNS(SVGNS, 'g'); gHead.setAttribute('class', 'head');
-    var gTail = document.createElementNS(SVGNS, 'g'); gTail.setAttribute('class', 'tail');
-    var gEye = document.createElementNS(SVGNS, 'g'); gEye.setAttribute('class', 'eye');
-    data.rects.forEach(function (r) {
-      var x = r[0], y = r[1];
-      var rc = document.createElementNS(SVGNS, 'rect');
-      rc.setAttribute('x', x); rc.setAttribute('y', y);
-      rc.setAttribute('width', 1); rc.setAttribute('height', 1);
-      rc.setAttribute('fill', r[2]);
-      var isEye = (x === 11 && y === 3);
-      if (isEye) gEye.appendChild(rc);
-      else if (x <= 2 && y >= 8 && y <= 10 && x === 0) gTail.appendChild(rc);
-      else if (y <= 6 || (y === 7 && x >= 11)) {
-        gHead.appendChild(rc);
-        // a copy of the neck row sits behind the head, so the head can lift or
-        // drop one pixel without opening a gap
-        if (y === 6) gBody.appendChild(rc.cloneNode(false));
-      } else gBody.appendChild(rc);
-    });
-    gHead.appendChild(gEye);
-    svg.appendChild(gBody); svg.appendChild(gTail); svg.appendChild(gHead);
-    $('horse').textContent = '';
-    $('horse').appendChild(svg);
-    haveHorse = true;
-  }
-  function loadHorse() {
-    api('/api/widget/horse').then(buildHorse).catch(function () {
-      // sprite unavailable: fall back to the static one
-      var img = document.createElement('img');
-      img.src = '/horse.svg'; img.alt = ''; img.width = 128; img.height = 128;
-      $('horse').textContent = ''; $('horse').appendChild(img);
-    });
-  }
-
-  /* ---------- visual mood ---------- */
-  function stampActive() {
+  /* ---------- what the widget says and shows ---------- */
+  // The server says "caught" for 20 s. The wording stays for a few seconds,
+  // the art flares once; then both settle to what the server says comes next.
+  function headlineActive() {
     if (!st || st.mood !== 'caught' || !st.last) return false;
-    var t = stamped[st.last.id];
-    return !!t && Date.now() - t < stampMS;
+    var t = announced[st.last.id];
+    return !!t && Date.now() - t < HEADLINE_MS;
   }
-  // The server says "caught" for 20 s; the widget only plays the stamp for a
-  // few seconds and then settles to what the server says comes next.
-  function visual() {
-    if (!st) return { mood: 'calm', headline: 'Saddling up…' };
-    if (st.mood === 'caught' && !stampActive()) return { mood: st.settled_mood || 'calm', headline: st.settled_headline || st.headline };
-    return { mood: st.mood, headline: st.headline };
+  function artMood() {
+    if (!st) return 'calm';
+    var m = st.mood === 'caught' ? (st.settled_mood || 'calm') : st.mood;
+    return m === 'caught' ? 'alert' : m;
   }
-
-  var GLYPH = { alert: '!', caught: '!', degraded: '?', off: 'z' };
-  var DESC = {
-    calm: 'The horse is calm: armed and nothing has happened.',
-    alert: 'The horse has its head up: something took the bait.',
-    caught: 'The horse is startled: a catch just now.',
-    degraded: 'The horse is squinting: guarding without admin rights.',
-    off: 'The horse is asleep: not guarding.'
-  };
+  function words() {
+    var s = st;
+    if (!s) return { h: 'Connecting…', c: ' ' };
+    var facts = count(s.decoys, 'decoy', 'decoys') + ' armed · ' + count(s.catches_today, 'catch', 'catches') + ' today';
+    var m = headlineActive() ? 'caught' : (s.mood === 'caught' ? (s.settled_mood || 'calm') : s.mood);
+    if (testing) return { h: 'Testing…', c: 'Releasing a harmless fake thief' };
+    if (!live) { var w = words0(m, s, facts); w.c = 'Reconnecting…'; w.warn = true; return w; }
+    return words0(m, s, facts);
+  }
+  function words0(m, s, facts) {
+    switch (m) {
+      case 'caught':
+        return s.last && s.last.simulated ? { h: 'Drill caught.', c: 'The test thief was caught. Nothing was taken.' } : { h: 'Caught.', c: facts };
+      case 'alert': return { h: 'Something took the bait.', c: facts };
+      case 'degraded': return { h: 'Limited.', c: 'Can’t name processes without admin rights', title: s.degraded_hint };
+      case 'off':
+        return s.paused ? { h: 'Paused.', c: count(s.decoys, 'decoy', 'decoys') + ' planted · not watching' } : { h: 'Not armed.', c: 'Run paddock arm to plant decoys' };
+    }
+    return { h: 'All quiet.', c: facts };
+  }
 
   function render() {
-    var v = visual();
     var s = st;
-    body.dataset.mood = v.mood;
-    $('headline').textContent = testing ? 'Releasing the test thief…' : v.headline;
+    var m = artMood();
+    body.dataset.mood = m;
+    if (art) art.set(m);
+    var w = words();
+    $('headline').textContent = w.h;
     var fact = $('fact');
-    fact.classList.remove('warn');
-    if (s && !live) { fact.textContent = 'reconnecting to the guard…'; fact.classList.add('warn'); }
-    else fact.textContent = s ? s.fact : ' ';
-    var dot = $('dot');
-    var cls = 'dot', tip;
-    if (!s) { tip = 'connecting'; }
-    else if (!live) { cls += ' bad'; tip = 'live feed disconnected, retrying'; }
-    else if (s.mood === 'off') { cls += ' bad'; tip = s.paused ? 'stood down: not watching' : 'not armed'; }
-    else if (s.degraded) { cls += ' warn'; tip = s.degraded_hint; }
-    else if (v.mood === 'alert' || v.mood === 'caught') { cls += ' hot'; tip = 'guarding: something was caught'; }
-    else { cls += ' ok'; tip = 'guarding' + (s.version ? ' · paddock ' + s.version : ''); }
-    dot.className = cls; dot.title = tip; dot.setAttribute('aria-label', tip);
-    $('horse').setAttribute('aria-label', DESC[v.mood] || 'Paddock horse');
-    $('horse').title = (s && s.degraded) ? s.degraded_hint : '';
-    $('bubble').textContent = GLYPH[v.mood] || '';
+    fact.textContent = w.c;
+    fact.title = w.title || '';
+    fact.classList.toggle('warn', !!w.warn);
+
+    // title-row indicator: one dot and one word
+    var cls = 'dot', label, tip;
+    if (!s) { label = 'Connecting'; tip = 'Connecting'; }
+    else if (!live) { cls += ' hollow'; label = 'Reconnecting'; tip = 'Live feed disconnected, retrying'; }
+    else if (s.mood === 'off') { label = s.paused ? 'Paused' : 'Off'; tip = s.paused ? 'Paused: not watching' : 'Not armed'; }
+    else if (s.degraded) { cls += ' hollow'; label = 'Limited'; tip = s.degraded_hint; }
+    else if (m === 'alert') { cls += ' hot'; label = 'Armed'; tip = 'Guarding: something took the bait'; }
+    else { cls += ' ok'; label = 'Armed'; tip = 'Guarding' + (s.version ? ' · paddock ' + s.version : ''); }
+    $('dot').className = cls;
+    $('state-t').textContent = label;
+    $('state').title = tip;
     renderLast();
     renderButtons();
     renderSettings();
   }
 
   function renderLast() {
-    var s = st, box = $('last');
-    body.classList.toggle('nolast', !s || !s.last);
+    var s = st, box = $('b-last');
     if (!s || !s.last) { box.hidden = true; if (sheet === 'details') closeSheet(); return; }
     var l = s.last;
     box.hidden = false;
     var chain = $('l-chain');
     chain.textContent = '';
     if (l.unnamed) {
-      chain.appendChild(el('span', 'p rd', 'unknown process'));
+      chain.appendChild(el('span', 'p rd dim', 'unknown process'));
     } else {
-      l.chain.forEach(function (name, i) {
-        if (i) chain.appendChild(el('span', 'arr', '›'));
-        chain.appendChild(el('span', i === l.chain.length - 1 ? 'p rd' : 'p', name));
+      // the card has room for the last three; the details sheet lists them all
+      var shown = l.chain.slice(-3), hidden = l.chain.length > shown.length;
+      if (hidden) { chain.appendChild(el('span', 'p dim', '\u2026')); chain.appendChild(icon('i-chev', 'sep')); }
+      shown.forEach(function (name, i) {
+        if (i) chain.appendChild(icon('i-chev', 'sep'));
+        chain.appendChild(el('span', i === shown.length - 1 ? 'p rd' : 'p', name));
       });
     }
-    var kindText = l.kind_label || 'credential';
-    $('l-meta').textContent = kindText + ' · ' + ago(l.age_s);
-    $('l-drill').hidden = !l.simulated;
-    var pill = $('l-pill');
-    pill.hidden = l.simulated;
-    pill.textContent = l.severity;
-    pill.className = 'pill ' + l.severity;
-    $('l-sev').className = 'sev ' + (l.simulated ? 'drill' : l.severity);
-    $('b-last').title = l.summary;
+    $('l-meta').textContent = (cap1(l.kind_label) || 'Credential') + ' · ' + ago(l.age_s);
+    var tag = $('l-tag');
+    tag.textContent = l.simulated ? 'Drill' : cap1(l.severity);
+    tag.className = 'tag ' + (l.simulated ? 'drill' : l.severity);
+    box.title = l.summary;
+    box.setAttribute('aria-label', 'Last catch: ' + (l.unnamed ? 'unknown process' : l.chain.join(', then ')) + '. ' + (cap1(l.kind_label)) + ', ' + ago(l.age_s) + '. ' + (l.simulated ? 'Drill.' : cap1(l.severity) + ' severity.'));
     if (sheet === 'details') fillDetails();
   }
 
   function renderButtons() {
     var s = st;
     var can = !!(s && s.prefs && s.prefs.can_act);
-    var armBtn = $('b-arm'), test = $('b-test');
     var off = !s || s.mood === 'off';
-    test.disabled = !s || off || !can || testing;
+    var test = $('b-test'), armBtn = $('b-arm');
+    test.disabled = off || !can || testing;
     test.title = !can && s ? 'The guard is not running in this process: start it with `paddock arm`' : 'Run a harmless fake thief and watch Paddock catch it';
-    test.classList.toggle('busy', testing);
-    $('b-test').querySelector('span').textContent = testing ? 'Testing…' : 'Test it';
+    $('t-test').textContent = testing ? 'Testing…' : 'Test';
     var paused = !!(s && s.paused);
     var unarmed = !!(s && !s.armed && !s.paused);
-    $('t-arm').textContent = paused ? 'Arm' : (unarmed ? 'Not armed' : 'Disarm');
-    armBtn.classList.toggle('arm', paused);
+    $('t-arm').textContent = paused || unarmed ? 'Arm' : 'Pause';
+    $('u-arm').setAttribute('href', paused || unarmed ? '#i-shield' : '#i-pause');
     armBtn.disabled = !s || unarmed || !can;
     armBtn.title = unarmed ? 'Nothing is planted yet. Run `paddock arm` (it asks for admin rights once).'
-      : paused ? 'Start watching the decoys again' : 'Stand down: stop watching (decoys stay planted)';
-  }
-
-  /* ---------- stamp ---------- */
-  function playStamp(id) {
-    stamped[id] = Date.now();
-    var sp = $('stamp');
-    sp.classList.remove('on');
-    void sp.offsetWidth;
-    sp.classList.add('on');
-    if (!reduce) { body.classList.remove('shake'); void body.offsetWidth; body.classList.add('shake'); }
-    clearTimeout(stampT);
-    stampT = setTimeout(function () {
-      sp.classList.remove('on'); body.classList.remove('shake');
-      render();
-    }, stampMS);
+      : paused ? 'Start watching the decoys again' : 'Pause: stop watching (decoys stay planted)';
   }
 
   /* ---------- data ---------- */
   var first = true;
   function refresh() {
     return api('/api/widget/status').then(function (s) {
-      var prevId = st && st.last && st.last.id;
       st = s;
-      if (s.mood === 'caught' && s.last && !stamped[s.last.id]) {
-        // a catch we have not announced yet: stamp it unless it is already old news
-        if (!first || s.last.age_s < 8) playStamp(s.last.id);
-        else stamped[s.last.id] = -1e12;
+      if (s.mood === 'caught' && s.last && !announced[s.last.id]) {
+        // a catch we have not announced yet: flare unless it is already old news
+        if (!first || s.last.age_s < 8) {
+          announced[s.last.id] = Date.now();
+          if (art) art.flare();
+          clearTimeout(headT);
+          headT = setTimeout(render, HEADLINE_MS + 50);
+        } else announced[s.last.id] = -1e12;
       }
-      if (prevId && s.last && s.last.id !== prevId) { /* new catch id */ }
       first = false;
       render();
     }).catch(function (e) {
       if (!st) {
         body.dataset.mood = 'off';
-        $('headline').textContent = "Can't reach Paddock.";
-        $('fact').textContent = e.message || 'is the guard running? try: paddock arm';
-        $('dot').className = 'dot bad';
+        if (art) art.set('off');
+        $('headline').textContent = 'Can’t reach Paddock.';
+        $('fact').textContent = e.message || 'Is the guard running? Try: paddock arm';
+        $('dot').className = 'dot hollow';
+        $('state-t').textContent = 'Offline';
       } else {
         live = false; render();
       }
@@ -252,48 +223,71 @@
   /* ---------- sheets ---------- */
   var lastFocus = null;
   function openSheet(name) {
-    closeSheet(true);
+    if (sheet) closeSheet(true, true);
+    clearTimeout(closeT);
     lastFocus = document.activeElement;
     sheet = name;
-    var node = $(name);
-    node.hidden = false;
-    (name === 'details' ? $('b-last') : $('b-set')).setAttribute('aria-expanded', 'true');
-    if (name === 'details') fillDetails();
-    var back = $(name === 'details' ? 'd-back' : 's-back');
-    back.focus();
+    var node = $(name), scrim = $('scrim');
+    node.style.transform = '';
+    node.hidden = false; scrim.hidden = false;
+    $('main').inert = true;
+    if (name === 'details') { fillDetails(); $('b-last').setAttribute('aria-expanded', 'true'); }
+    if (name === 'settings') $('b-set').setAttribute('aria-expanded', 'true');
+    void node.offsetWidth; // start the slide from where it is hidden
+    node.classList.add('open'); scrim.classList.add('open');
+    var first = node.querySelector(name === 'confirm' ? '#c-no' : '.done');
+    if (first) first.focus();
   }
-  function closeSheet(quiet) {
+  function closeSheet(quiet, swap) {
     if (!sheet) return;
-    $(sheet).hidden = true;
+    var name = sheet, node = $(name), scrim = $('scrim');
+    sheet = null;
+    node.classList.remove('open'); node.classList.remove('dragging'); node.style.transform = '';
+    scrim.classList.remove('open');
     $('b-last').setAttribute('aria-expanded', 'false');
     $('b-set').setAttribute('aria-expanded', 'false');
-    sheet = null;
+    clearTimeout(confirmT);
+    var finish = function () { node.hidden = true; if (!sheet) scrim.hidden = true; };
+    if (swap || reduce) finish(); else closeT = setTimeout(finish, 320);
+    if (!swap) $('main').inert = false;
     if (!quiet && lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) { /* gone */ } }
   }
 
   function fillDetails() {
     var l = st && st.last;
-    var b = $('d-body');
-    b.textContent = '';
+    $('d-kv').title = l ? l.summary : '';
+    var g = $('d-kv');
+    g.textContent = '';
     if (!l) return;
-    b.appendChild(el('p', 'sum', l.summary));
-    var dl = el('dl', 'kv');
-    function row(k, v) { dl.appendChild(el('dt', null, k)); var dd = el('dd', null, v); dl.appendChild(dd); return dd; }
+    function row(k, v, cls) {
+      var r = el('div', 'kv');
+      r.appendChild(el('dt', null, k));
+      var dd = el('dd', cls || null, v);
+      r.appendChild(dd);
+      g.appendChild(r);
+      return dd;
+    }
     var when = new Date(l.time);
-    row('When', isNaN(when) ? '' : when.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + ago(l.age_s));
-    row('Decoy', l.kind_label);
-    row('Severity', l.simulated ? 'none: this was a drill' : l.severity);
-    var dd = row('Chain', '');
+    row('When', (isNaN(when) ? '' : when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ') + ago(l.age_s));
+    row('Decoy', cap1(l.kind_label));
+    row('Severity', l.simulated ? 'None (drill)' : cap1(l.severity), !l.simulated && l.severity === 'high' ? 'hi' : '');
+    var dd = row('Process', '', l.unnamed ? '' : 'mono');
+    if (!l.unnamed) dd.parentNode.classList.add('stack');
     if (l.unnamed) {
-      dd.textContent = 'Paddock saw the decoy read but could not name the process (it needs admin rights).';
+      dd.textContent = 'Not named: needs admin rights';
     } else {
       var ol = el('ol');
-      l.chain.forEach(function (n) { ol.appendChild(el('li', null, n)); });
+      l.chain.forEach(function (n, i) {
+        if (i) ol.appendChild(icon('i-chev', 'sep'));
+        ol.appendChild(el('li', null, n));
+      });
       dd.appendChild(ol);
     }
-    b.appendChild(dl);
-    if (l.simulated) b.appendChild(el('p', 'note', 'A drill: the harmless fake thief from "Test it". Nothing was actually stolen.'));
-    else if (l.severity === 'high') b.appendChild(el('p', 'note', 'High severity: launched by an installer, an install script or an odd location. If you did not just install something, treat this as real.'));
+    var note = $('d-note');
+    note.hidden = false;
+    if (l.simulated) note.textContent = 'A drill: the harmless fake thief from Test. Nothing was stolen.';
+    else if (l.severity === 'high') note.textContent = 'High severity: launched by an installer, an install script or an odd location. If you did not just install something, treat this as real.';
+    else note.hidden = true;
   }
 
   /* ---------- actions ---------- */
@@ -311,7 +305,7 @@
           return navigator.clipboard.writeText(svg).then(function () { toast('Card copied as SVG'); });
         });
       })
-      .catch(function (e) { toast("Couldn't copy: " + (e && e.message ? e.message : 'clipboard blocked')); })
+      .catch(function (e) { toast('Couldn’t copy: ' + (e && e.message ? e.message : 'clipboard blocked')); })
       .then(function () { btn.disabled = false; });
   }
   function toPNG(svg) {
@@ -342,41 +336,32 @@
 
   function runTest() {
     if (testing) return;
-    testing = true; body.classList.add('testing'); render();
+    testing = true; render();
     post('/api/widget/test').then(function () { return refresh(); })
-      .catch(function (e) { toast(e.message || 'the test failed'); })
-      .then(function () { testing = false; body.classList.remove('testing'); render(); });
+      .catch(function (e) { toast(e.message || 'The test failed'); })
+      .then(function () { testing = false; render(); });
   }
 
   function askConfirm() {
-    $('row').classList.add('veil');
-    $('confirm').hidden = false;
-    $('c-no').focus();
-    clearTimeout(confirmT);
-    confirmT = setTimeout(endConfirm, 8000);
-  }
-  function endConfirm(refocus) {
-    clearTimeout(confirmT);
-    $('confirm').hidden = true;
-    $('row').classList.remove('veil');
-    if (refocus) $('b-arm').focus();
+    openSheet('confirm');
+    confirmT = setTimeout(function () { if (sheet === 'confirm') closeSheet(); }, 10000);
   }
   function setArmed(armed) {
     post('/api/widget/arm', { armed: armed }).then(function (s) {
-      st = s; toast(armed ? 'Armed. The horse is on watch.' : 'Standing down. Decoys stay planted.'); return refresh();
-    }).catch(function (e) { toast(e.message || 'could not change that'); });
+      st = s; toast(armed ? 'Armed' : 'Paused. Decoys stay planted.'); return refresh();
+    }).catch(function (e) { toast(e.message || 'Could not change that'); });
   }
 
   function openFull() { window.open('/', '_blank', 'noopener'); }
 
-  /* ---------- settings sheet ---------- */
+  /* ---------- settings ---------- */
   function applyTheme(t) {
-    var r = document.documentElement;
-    r.setAttribute('data-theme', t === 'light' || t === 'auto' ? t : 'dark'); // 'auto' follows the system
+    document.documentElement.setAttribute('data-theme', t === 'light' || t === 'dark' ? t : 'auto');
+    if (art) art.theme();
   }
   function renderSettings() {
-    var th = store('paddock_widget_theme') || 'dark';
-    document.querySelectorAll('[data-theme]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.theme === th)); });
+    var th = store('paddock_widget_theme') || 'auto';
+    document.querySelectorAll('[data-theme]').forEach(function (b) { if (b.dataset.theme) b.setAttribute('aria-pressed', String(b.dataset.theme === th)); });
     var p = st && st.prefs;
     if (!p) return;
     document.querySelectorAll('[data-corner]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.corner === p.corner)); });
@@ -384,12 +369,12 @@
     $('s-top').disabled = !p.topmost_supported;
     $('s-login').checked = !!p.at_login;
     $('s-hint').textContent = p.topmost_supported
-      ? 'Corner and always-on-top apply the next time the widget opens.'
-      : 'Corner applies the next time the widget opens. Always-on-top works on Windows only.';
+      ? 'Corner and keep on top apply the next time the widget opens.'
+      : 'Corner applies the next time the widget opens. Keep on top works on Windows only.';
   }
   function saveSetting(obj) {
     post('/api/widget/settings', obj).then(function (s) { st = s; render(); toast('Saved'); })
-      .catch(function (e) { toast(e.message || 'could not save'); render(); });
+      .catch(function (e) { toast(e.message || 'Could not save'); render(); });
   }
 
   /* ---------- remember where the window sits ---------- */
@@ -402,27 +387,48 @@
     post('/api/widget/geometry', g).catch(function () { /* best effort */ });
   }
 
+  /* ---------- drag a sheet down to dismiss ---------- */
+  function wireDrag(grab) {
+    var node = grab.parentNode, y0 = 0, dy = 0, on = false;
+    grab.addEventListener('pointerdown', function (e) {
+      on = true; y0 = e.clientY; dy = 0; node.classList.add('dragging');
+      try { grab.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+    });
+    grab.addEventListener('pointermove', function (e) {
+      if (!on) return;
+      dy = Math.max(0, e.clientY - y0);
+      node.style.transform = 'translateY(' + dy + 'px)';
+    });
+    function end() {
+      if (!on) return;
+      on = false; node.classList.remove('dragging');
+      if (dy > 64) closeSheet(); else node.style.transform = '';
+    }
+    grab.addEventListener('pointerup', end);
+    grab.addEventListener('pointercancel', end);
+    grab.addEventListener('click', function () { if (Math.abs(dy) < 4) closeSheet(); });
+  }
+
   /* ---------- wire up ---------- */
   function wire() {
-    $('b-last').addEventListener('click', function () { sheet === 'details' ? closeSheet() : openSheet('details'); });
-    $('d-back').addEventListener('click', function () { closeSheet(); });
-    $('s-back').addEventListener('click', function () { closeSheet(); });
+    $('b-last').addEventListener('click', function () { openSheet('details'); });
     $('b-set').addEventListener('click', function () { sheet === 'settings' ? closeSheet() : openSheet('settings'); });
-    $('b-x').addEventListener('click', function () {
-      window.close();
-      setTimeout(function () { toast('Close this window with the X in its title bar.'); }, 350);
-    });
+    $('d-done').addEventListener('click', function () { closeSheet(); });
+    $('s-done').addEventListener('click', function () { closeSheet(); });
+    $('scrim').addEventListener('click', function () { closeSheet(); });
+    document.querySelectorAll('[data-grab]').forEach(wireDrag);
     $('b-test').addEventListener('click', runTest);
     $('b-full').addEventListener('click', openFull);
     $('s-all').addEventListener('click', function () { window.open('/#/settings', '_blank', 'noopener'); });
     $('b-arm').addEventListener('click', function () {
-      if (st && st.paused) setArmed(true); else askConfirm();
+      if (st && (st.paused || !st.armed)) setArmed(true); else askConfirm();
     });
-    $('c-yes').addEventListener('click', function () { endConfirm(true); setArmed(false); });
-    $('c-no').addEventListener('click', function () { endConfirm(true); });
+    $('c-yes').addEventListener('click', function () { closeSheet(); setArmed(false); });
+    $('c-no').addEventListener('click', function () { closeSheet(); });
     $('d-copy').addEventListener('click', copyCard);
     $('d-export').addEventListener('click', exportEvidence);
     document.querySelectorAll('[data-theme]').forEach(function (b) {
+      if (!b.dataset.theme || b.tagName !== 'BUTTON') return;
       b.addEventListener('click', function () { store('paddock_widget_theme', b.dataset.theme); applyTheme(b.dataset.theme); renderSettings(); });
     });
     document.querySelectorAll('[data-corner]').forEach(function (b) {
@@ -431,15 +437,24 @@
     $('s-top').addEventListener('change', function (e) { saveSetting({ topmost: e.target.checked }); });
     $('s-login').addEventListener('change', function (e) { saveSetting({ at_login: e.target.checked }); });
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (!$('confirm').hidden) endConfirm(true);
-      else if (sheet) closeSheet();
+      if (e.key === 'Escape' && sheet) { e.preventDefault(); closeSheet(); }
+      else if (e.key === 'Tab' && sheet) trapTab(e);
     });
   }
+  // keep Tab inside the open sheet
+  function trapTab(e) {
+    var node = $(sheet);
+    var f = Array.prototype.filter.call(node.querySelectorAll('button,input,[href]'), function (n) { return !n.disabled && n.offsetParent !== null; });
+    if (!f.length) return;
+    var a = f[0], z = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  }
 
-  applyTheme(store('paddock_widget_theme') || 'dark');
+  try { art = window.PaddockArt ? window.PaddockArt.create($('art')) : null; } catch (e) { art = null; }
+  applyTheme(store('paddock_widget_theme') || 'auto');
   wire();
-  loadHorse();
+  render();
   refresh();
   connect();
   setInterval(refresh, 15000);

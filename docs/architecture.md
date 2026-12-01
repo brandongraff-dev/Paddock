@@ -75,3 +75,23 @@ Everything lives under `config.Home()` (`~/.paddock`, overridable with `PADDOCK_
 - Create-only: Paddock never opens an existing user file for writing.
 - Detection and attribution are separate, so a degraded watcher still reports "a decoy was read".
 - One process, no IPC: the CLI reads the state files the daemon writes.
+
+## Widget design
+
+The desktop widget (`internal/dash/web/widget.{html,css,js}`, `widget/art.js`) is a quiet Apple-widget-style tile.
+Its design system (8pt grid, a four-step type scale, system fonts, one patina-blue accent, ember reserved for a real
+catch, 1.5px line icons, one elevation) is written at the top of `widget.css`.
+
+- **One illustration.** `widget/art.js` is a dependency-free canvas port of the landing page's hero: Muybridge's
+  digit-horse (nine of the 132x49 one-bit plates from `web/src/brand/horseFrames.ts`) with the dithered pixel-aurora
+  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a slow, cross-faded
+  gallop with a cool wake; alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh
+  catch plays a single ~1.2s ember flare that settles into alert (or calm, for a drill); degraded is the same art in
+  grey; off or paused is a dimmed static plate. The canvas is capped at DPR 2, pauses when hidden or off-screen and is
+  a single static frame under `prefers-reduced-motion`.
+- **Copy lives in the page.** The widget builds its headline and caption from the structured status fields
+  (`mood`, `decoys`, `catches_today`, `last`), so wording can change without touching the Go payload. The server's
+  `headline` and `fact` strings remain in the payload for other clients.
+- **Security is unchanged.** Same endpoints, SSE with a 15s poll fallback, CSRF/Origin/token checks and strict CSP (no
+  inline script or style, no external requests). Thief-controlled strings (process names, summaries) are only ever
+  set through `textContent`.

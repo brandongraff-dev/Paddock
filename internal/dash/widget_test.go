@@ -261,16 +261,27 @@ func TestWidgetPageTokenAndCSP(t *testing.T) {
 	if regexp.MustCompile(`(?i)(src|href)\s*=\s*"(https?:)?//`).MatchString(html) {
 		t.Error("external reference in widget.html")
 	}
-	for _, p := range []string{"/widget.js", "/widget.css", "/widget/launch", "/widget-launch.js"} {
+	for _, p := range []string{"/widget.js", "/widget.css", "/widget/art.js", "/widget/launch", "/widget-launch.js"} {
 		if r, b := f.get(t, p); r.StatusCode != 200 || len(b) < 50 {
 			t.Errorf("%s: %d (%d bytes)", p, r.StatusCode, len(b))
 		}
 	}
-	_, js := f.get(t, "/widget.js")
-	for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"} {
-		if strings.Contains(js, bad) {
-			t.Errorf("widget.js uses %s: thief-controlled strings must go in through textContent", bad)
+	for _, p := range []string{"/widget.js", "/widget/art.js"} {
+		_, js := f.get(t, p)
+		for _, bad := range []string{"innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"} {
+			if strings.Contains(js, bad) {
+				t.Errorf("%s uses %s: thief-controlled strings must go in through textContent", p, bad)
+			}
 		}
+		if regexp.MustCompile(`(?i)(fetch|XMLHttpRequest|WebSocket|importScripts)\s*\(?\s*['"]?https?:`).MatchString(js) {
+			t.Errorf("%s reaches out to the network", p)
+		}
+	}
+	if !strings.Contains(html, `src="/widget/art.js"`) {
+		t.Error("widget.html does not load the art")
+	}
+	if r, _ := f.get(t, "/api/widget/horse"); r.StatusCode == 200 {
+		t.Error("the sprite endpoint is gone: the art ships as /widget/art.js")
 	}
 	_, css := f.get(t, "/widget.css")
 	if regexp.MustCompile(`(?i)url\(\s*['"]?https?:`).MatchString(css) || strings.Contains(css, "@import") {
@@ -315,9 +326,6 @@ func TestWidgetStatusPayload(t *testing.T) {
 	json.Unmarshal([]byte(body), &ws)
 	if ws.Mood != MoodCaught || ws.Last == nil || ws.Last.Chain[0] != `<img src=x onerror=alert(1)>` {
 		t.Errorf("caught: %+v", ws)
-	}
-	if r, _ := f.get(t, "/api/widget/horse"); r.StatusCode != 200 {
-		t.Error("horse")
 	}
 }
 

@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/brandongraff-dev/paddock/internal/card"
 	"github.com/brandongraff-dev/paddock/internal/config"
 	"github.com/brandongraff-dev/paddock/internal/event"
 	"github.com/brandongraff-dev/paddock/internal/widget"
@@ -301,10 +300,10 @@ func (s *server) widgetRoutes() {
 	m.HandleFunc("GET /widget", s.static("widget.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /widget.js", s.static("widget.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /widget.css", s.static("widget.css", "text/css; charset=utf-8"))
+	m.HandleFunc("GET /widget/art.js", s.static("widget/art.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /widget/launch", s.static("widget-launch.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /widget-launch.js", s.static("widget-launch.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /api/widget/status", s.widgetStatus)
-	m.HandleFunc("GET /api/widget/horse", s.widgetHorse)
 	m.HandleFunc("POST /api/widget/test", s.widgetTest)
 	m.HandleFunc("POST /api/widget/arm", s.widgetArm)
 	m.HandleFunc("POST /api/widget/settings", s.widgetSettings)
@@ -348,18 +347,6 @@ func (s *server) widgetSnapshot() WidgetStatus {
 
 func (s *server) widgetStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, s.widgetSnapshot())
-}
-
-// widgetHorse serves the sprite as data so the page can build an SVG whose
-// parts (head, tail, eye) animate separately, without inline styles or scripts.
-func (s *server) widgetHorse(w http.ResponseWriter, r *http.Request) {
-	rects := card.HorseRects()
-	out := make([][3]any, 0, len(rects))
-	for _, p := range rects {
-		out = append(out, [3]any{p.X, p.Y, p.Color})
-	}
-	w.Header().Set("Cache-Control", "max-age=3600")
-	writeJSON(w, 200, map[string]any{"size": 16, "rects": out})
 }
 
 var (
