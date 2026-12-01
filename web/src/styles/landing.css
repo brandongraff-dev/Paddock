@@ -16,7 +16,7 @@
 /* ---------------- Hero ---------------- */
 .lp-hero {
   position: relative;
-  min-height: clamp(520px, 74svh, 720px);
+  min-height: clamp(500px, 68svh, 680px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -147,7 +147,7 @@
 
 
 /* ---------------- Body: the widget ---------------- */
-.lp-widget { padding: clamp(40px, 7vh, 72px) clamp(16px, 4vw, 44px) clamp(56px, 9vh, 96px); text-align: center; }
+.lp-widget { padding: clamp(20px, 3vh, 36px) clamp(16px, 4vw, 44px) clamp(56px, 9vh, 96px); text-align: center; }
 .lp-widget h2 {
   margin: 0 auto;
   max-width: 24ch;
@@ -159,13 +159,13 @@
   letter-spacing: -0.02em;
   color: var(--lp-ink);
 }
-.lp-widget-lede { margin: 18px auto 0; max-width: 52ch; font-size: 15.5px; line-height: 1.6; color: var(--lp-ink-2); }
+.lp-widget-lede { margin: 14px auto 0; max-width: 52ch; font-size: 15.5px; line-height: 1.6; color: var(--lp-ink-2); }
 .lp-shots {
   display: flex;
   justify-content: center;
   align-items: flex-start;
   gap: clamp(24px, 4vw, 56px);
-  margin: clamp(36px, 6vh, 60px) 0 0;
+  margin: clamp(28px, 4vh, 44px) 0 0;
   padding: 0;
   list-style: none;
 }
