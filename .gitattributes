@@ -1,0 +1,11 @@
+# Keep line endings identical on every OS so gofmt and checksums behave the same.
+* text=auto eol=lf
+*.go text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+*.iss text eol=crlf
+*.png binary
+*.webp binary
+*.ico binary
+*.bmp binary
+*.woff2 binary
