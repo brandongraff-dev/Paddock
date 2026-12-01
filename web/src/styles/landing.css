@@ -285,19 +285,15 @@
 }
 /* keep the left text column readable over the glow */
 .lp-footer-cta, .lp-footer-grid { position: relative; }
-.lp-footer-in::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 62%; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(14, 12, 10, 0.82) 0%, rgba(14, 12, 10, 0.6) 70%, transparent 100%); }
 .lp-footer-in { position: relative; }
 .lp-footer nav a, .lp-footer-brand p, .cta-note { text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
-@media (max-width: 899px) {
-  .lp-footer-in::before { width: 100%; background: linear-gradient(180deg, rgba(14,12,10,.7), transparent); }
-}
 @media (max-width: 899px) {
   .lp-footer-in { padding-bottom: 470px; }
   .lp-footer-px { height: 560px; }
 }
 
 /* the one quiet line at the foot of the footer */
-.lp-footer-fine { margin: 40px 0 0; font: 400 12px var(--mono); letter-spacing: 0.04em; color: rgba(236, 230, 218, 0.45); text-shadow: 0 1px 10px rgba(0, 0, 0, 0.8); }
+.lp-footer-fine { margin: 40px 0 0; font: 400 12px var(--mono); letter-spacing: 0.04em; color: rgba(246, 240, 228, 0.86); text-shadow: 0 0 14px rgba(8, 7, 6, 0.95), 0 1px 3px rgba(8, 7, 6, 0.9); }
 @media (max-width: 720px) {
   .lp-footer-in { padding: 56px 18px 36px; width: 100%; }
   .lp-footer-cta { gap: 22px; padding-bottom: 32px; }
@@ -307,4 +303,4 @@
 /* soft dark scrim behind the link columns so they stay legible over the bright part of the scene */
 .lp-footer-grid { z-index: 0; }
 .lp-footer-grid::before { content: ""; position: absolute; inset: 0 -32px -20px -32px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 60% 70% at 50% 50%, rgba(10, 9, 8, 0.66) 0%, rgba(10, 9, 8, 0.5) 55%, rgba(10, 9, 8, 0) 100%); }
-.lp-footer nav a, .lp-footer h5 { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9); }
+.lp-footer nav a, .lp-footer h5 { text-shadow: 0 0 12px rgba(8, 7, 6, 0.9), 0 1px 3px rgba(8, 7, 6, 0.85); }
