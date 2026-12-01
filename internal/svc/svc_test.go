@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -99,8 +100,12 @@ func TestCopyProtected(t *testing.T) {
 		t.Fatal(err)
 	}
 	fi, err := os.Stat(dst)
-	if err != nil || fi.Mode().Perm() != 0o755 {
-		t.Fatal(fi, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Windows has no Unix permission bits, so only check the mode elsewhere.
+	if runtime.GOOS != "windows" && fi.Mode().Perm() != 0o755 {
+		t.Fatal(fi.Mode())
 	}
 	if b, _ := os.ReadFile(dst); string(b) != "binary" {
 		t.Fatal("content")
