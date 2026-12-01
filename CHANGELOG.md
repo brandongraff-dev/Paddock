@@ -16,9 +16,6 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 - **One permission prompt.** `Paddock-Setup.exe` plants the decoys and starts the guard while it is still
   elevated (`paddock setup-arm`), so there is no second prompt on first launch. The licence page is gone.
   Elevation is a plain `ShellExecute` "runas", no longer a hidden PowerShell.
-- **The widget's art.** The galloping digit-horse and pixel wake are replaced by the brand mark, alive: a
-  still horse inside a guard ring with one post per decoy and a slow sweep. The horse runs only while a
-  test thief is loose or a catch lands.
 - **No dashboard button.** The widget has two actions (Run a test, Pause). Settings gained protection
   status with a one-click Fix for limited mode, recent catches and a notifications switch; the browser
   dashboard is a small "Advanced" link.

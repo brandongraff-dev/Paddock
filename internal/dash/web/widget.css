@@ -1,8 +1,8 @@
 /* ==========================================================================
    Paddock widget: design system
-   Calm, quiet, premium. The art (the brand mark, alive: a still horse in a
-   guard ring, drawn by /widget/art.js) is the only illustration; everything
-   else is type, hairlines and one accent.
+   Calm, quiet, premium. The art (the landing page's digit-horse and pixel
+   aurora, drawn by /widget/art.js) is the only illustration; everything else
+   is type, hairlines and one accent.
 
    GRID      8pt: 4 / 8 / 12 / 16 / 24. Outer gutter 16. Hit targets >= 44
              (tiles) or 32 (title-bar icon button).
@@ -13,7 +13,8 @@
              text, 1px hairlines at cream 8%. One accent, patina blue
              (#9fc2d8). Ember (#e67350) means a real catch and nothing else.
    SHAPE     radii 12 (card, tile, group) / 8 (control) / 16 (sheet top).
-   DEPTH     No gradients and no glows except in the art. One soft elevation (--elev) for sheets and the toast; one
+   DEPTH     No gradients except the art (and the mask that fades it), no
+             glows. One soft elevation (--elev) for sheets and the toast; one
              frosted-glass plate (the last-catch card) with a solid fallback.
    ICONS     24-unit grid, 1.5px non-scaling stroke, round caps and joins,
              inline <symbol>s in widget.html.
@@ -131,15 +132,19 @@ symbol .fill { fill: currentColor; stroke: none; }
 .wb { display: inline-flex; }
 .ib.close:hover { background: var(--ember); color: #fff; }
 
-/* ---- hero: the art ---- */
+/* ---- hero: the art, edge to edge, fading into the page ----
+   The canvas reaches up under the title strip, so the wake runs behind the wordmark. */
 .hero { position: relative; flex: 1 1 auto; min-height: 96px; }
-/* the canvas reaches 40px past the hero, top and bottom, so a ripple can spread without being cut */
-.hero canvas { position: absolute; left: 0; top: -40px; width: 100%; height: calc(100% + 80px); display: block; pointer-events: none; }
+.hero canvas {
+  position: absolute; left: 0; top: -44px; width: 100%; height: calc(100% + 44px); display: block; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 20%, #000 80%, transparent 100%);
+}
 .top, .live, .setup { position: relative; z-index: 1; }
 
 /* ---- guarding ---- */
 .live { flex: none; display: flex; flex-direction: column; }
-.say { padding: 0 16px; min-height: 42px; text-align: center; }
+.say { padding: 0 16px; min-height: 42px; }
 .say h1 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap.warn { color: var(--text); }

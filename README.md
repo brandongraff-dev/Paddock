@@ -3,7 +3,7 @@
 **Paddock plants fake credentials on your machine and names whatever touches them.**
 
 <p>
-  <img src="docs/img/widget-calm.png" alt="The Paddock widget: a horse inside a guard ring, All quiet" width="230">
+  <img src="docs/img/widget-calm.png" alt="The Paddock widget: the horse and its blue wake, All quiet" width="230">
   <img src="docs/img/widget-caught.png" alt="The widget after a catch, showing which program read the decoy" width="230">
   <img src="docs/img/widget-setup.png" alt="The first-run screen: what Paddock does and one Set up button" width="230">
 </p>
@@ -61,10 +61,8 @@ does and asks for permission when you press **Set up Paddock**.
 
 ## The widget
 
-- **The ring** is the guard doing its rounds: one post per decoy, a light sweeping past them.
-  Blue is quiet. Ember means something took the bait.
-- **The horse stands still** while nothing is happening. It runs when a test thief is loose and when a
-  catch lands.
+- **The horse and its wake** tell you the state at a glance. A cool blue wake is quiet. An ember wake
+  with the head up means something took the bait. Grey means limited or paused.
 - **The card** under the headline is the last catch: the program that read the decoy and the chain of
   programs that launched it. Click it for details, a shareable image, or an evidence file.
 - **Run a test** releases a harmless fake thief so you can watch a catch happen.
