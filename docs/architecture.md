@@ -93,13 +93,14 @@ catch, 1.5px line icons, one elevation) is written at the top of `widget.css`.
   DPR 2, pauses when hidden or off-screen and is a single static frame under `prefers-reduced-motion` or with
   Animation switched off in the widget's settings.
 - **Motion is calm on purpose.** A widget sits in the corner of someone's eye all day, so nothing in it may jump
-  or stream. At rest the horse holds one pose (full stride, the logo's); its digits stay put and a soft light
-  drifts down them; the wake flows slowly as one body instead of rows sliding past each other. The horse gallops
-  only while something is happening (a test thief on the loose, a catch), at a real gallop's pace (12 plates a
-  second) and in clean frames, never a cross-fade of two poses, and then runs on to the resting plate so it lands
-  rather than morphs. Measured over three seconds at rest against the earlier always-galloping version, the
-  average change per frame fell from about 2.6 to 0.05 grey levels in the horse and from about 2.2 to about 0.6 in
-  the wake, and the share of horse pixels jumping per frame from about 3.5% to zero. The knobs are `TUNE` at the top of `art.js`.
+  or stream. At rest the horse stands (a tenth plate, drawn for Paddock by `scripts/gen-stand-plate.py` to the
+  proportions of Muybridge's nine); its digits stay put and a soft light drifts down them; the wake flows slowly
+  as one body instead of rows sliding past each other. The horse gallops only while something is happening (a
+  test thief on the loose, a catch), at a real gallop's pace (12 plates a second) and in clean frames, never a
+  cross-fade of two strides. Standing is not a frame of the gallop, so it dissolves into the run and, after
+  running on to the gathered frame, back out of it, once and quickly. Alert keeps a gallop plate (head up). Measured over three seconds at rest against the earlier always-galloping version, the
+  average change per frame across the lit picture fell from about 2.4 to about 0.3 grey levels, and the share of
+  pixels jumping per frame from about 2.8% to zero. The knobs are `TUNE` at the top of `art.js`.
 - **First run is a state of the page.** A widget served by a process with no guard in it (`guard: false` in the
   status) shows the setup screen. `cmd/paddock/setup.go` plants the decoys, frees the port, asks for rights and
   lets the guard take over the same address; the page keeps polling and carries on. There are no dialog boxes.

@@ -1,16 +1,17 @@
 /* Paddock widget art: the landing page's hero in miniature.
    Muybridge's 1878 gallop (public domain), thresholded to 132x49 one-bit
-   plates (same data as web/src/brand/horseFrames.ts, nine plates kept),
+   plates (same data as web/src/brand/horseFrames.ts, nine plates kept), plus
+   one standing plate drawn for Paddock,
    drawn as drifting digits over a soft body, with the dithered pixel-aurora
    wake streaming from the tail (web/src/brand/PixelField.tsx, wake mode).
    Dependency-free; the only illustration in the widget. Moods are changes of
    this one picture: PaddockArt.create(canvas).set(mood) / .run(on) / .flare().
 
-   Motion is deliberately calm. At rest the horse holds one pose and nothing
-   in it jumps: its digits stay put and a soft light drifts down them, and
-   the wake flows slowly as one body. The horse gallops, at a real gallop's
-   pace and in clean frames, only while something is happening (a test thief
-   on the loose, a catch), then lands back in its pose. */
+   Motion is deliberately calm. At rest the horse stands, and nothing in it
+   jumps: its digits stay put and a soft light drifts down them, and the wake
+   flows slowly as one body. The horse gallops, at a real gallop's pace and
+   in clean frames, only while something is happening (a test thief on the
+   loose, a catch), then gathers its legs and stands again. */
 (function () {
   'use strict';
   var COLS = 132, ROWS = 49, CELLS = COLS * ROWS;
@@ -22,28 +23,34 @@
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAB8AAAAAAAAAAAAAAAAAAAH//AAAAAAAAAAAAAAAAAAAP//wAAAAAAAAAAAAAAAAAD///4AAAAAAAAAAAAAAAAAH///8AAAAAAAAAAAAAAAAAP///+AAAAAAAAAAAAAAAAAP////gAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAD///+D/4AAAAAD///+AA//////wAf8AAAAA/////////////gAB8AAAAP8P///////////AAAAAAAB/4f//////////+AAAAB////g///////////8AAAAP///8B///////////4AAAAH///gB///////////wAAAAH//gAB///////////gAAAAAAAAAD///////////wAAAAAAAAAD///////////wAAAAAAAAAD///////////wAAAAAAAAAH///////////4AAAAAAAAAf/+AH///////+AAAAAAAAf//wAAP///////gAAAAAAD//8AAAA///////4AAAAAAf//wAAAAAAA8fwD/AAAAAA/h/AAAAAAAAAPwAfwAAAAPwH8AAAAAAAAAHgAB+AAAA+APwAAAAAAAAAHgAAOAAAAAAfAAAAAAAAAAHgAAAAAAAAA8AAAAAAAAAAHgAAAAAAAABwAAAAAAAAAAHgAAAAAAAADgAAAAAAAAAAHgAAAAAAAAPAAAAAAAAAAADwAAAAAAAAcAAAAAAAAAAADwAAAAAAAB4AAAAAAAAAAABwAAAAAAADwAAAAAAAAAAABwAAAAAAA/AAAAAAAAAAAAAwAAAAAAA4AAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAH/8AAAAAAAAAAAAAAAAAAAf//AAAAAAAAAAAAAAAAAAA///gAAAAAAAAAAAAAAAAAD///wAAAAAAAAAAAAAAAAAH///8AAAAAAAAAAAAAAAAAH///+AAAAAAAAAAAAAAAAAH////gAAAAAAAAAAAAAAAAH////4AAAAAAAAAAAAAAB///+H/8AAAAAH///4AAf/////4A/+AAAAD/////////////wAB8AAAAf/////////////gAAAHDAD/w////////////AAAAH///+B///////////+AAAAA///4D///////////8AAAAAP//gD///////////4AAAAAH/4AD///////////gAAAAAAAAAD///////////AAAAAAAAAAD//////////+AAAAAAAAAAD//////////+AAAAAAAAAAD///////////AAAAAAAAB////gH///////AAAAAAAAD///+AA///////AAAAAAAAH///4AAH//////wAAAAAAAP//gAAAAP/////8AAAAAAAf/wAAAAAAAH/AP+AAAAAAB/8AAAAAAAAD8AB/AAAAAAD/wAAAAAAAAH4AAfgAAAAH/8AAAAAAAAAPgAAHwAAAA//gAAAAAAAAAPAAAB8AAAD/8AAAAAAAAAA+AAAAeAAAAHgAAAAAAAAAB8AAAAPAAAAAAAAAAAAAAAB4AAAABwAAAAAAAAAAAAAABgAAAAA8AAAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAADwAAAAAAAAAAAAAAAAAAAAD/wAAAAAAAAAAAAAAAAAAAAHwAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAfAAAAAAAAAAAAAAAAAAAAB/wAAAAAAAAAAAAAAAAAAAf/8AAAAAAAAAAAAAAAAAAB///AAAAAAAAAAAAAAAAAAH///gAAAAAAAAAAAAAAAAAH///4AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAH//8//wAAAAAAAf/8AD//////wP/wAAAAAA/////n//////gAHAAAAAA/////////////AAAAAHgAP////////////+AAAAAH/P//P//////////+AAAAAB///8P//////////8AAAAAA///wf//////////4AAAAAA//+Af//////////gAAAAAAf/wAP//////////AAAAAAAH4AAP/////////+AAAAAAAAAAAH/////////8AAAAAAAAAAAD/////////8AAAAAAAAAD///////////8AAAAAAAAAH////h//////4AAAAAAAAAH///8AP/////wAAAAAAAAAP///gAB/////gAAAAAAAAAcHgAAAAAB//+AAAAAAAAAA4DgAAAAAAH/8AAAAAAAAABwBwAAAAAAP/8AAAAAAAAADwA4AAAAAAf74AAAAAAAAD/gA4AAAAAAfj4AAAAAAAAH/AA8AAAAAA/D4AAAAAAAADAAB4AAAAAB8B4AAAAAAAAAAADwAAAAAB4B4AAAAAAAAAAABgAAAAADwB4AAAAAAAAAAAAAAAAAABgB4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAf4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAP4AAAAAAAAAAAAAAAAAAAAH4AAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAP/4AAAAAAAAAAAAAAAAAAB//+AAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAP///8AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAf//wP/wAAAAAAAB//4D//////gACAAAAAAAAP//////////gAAAAAAAAAP///////////AAAAAA/f/////////////+AAAAAB///////////////+AAAAAB////7//////////8AAAAAB////D//////////8AAAAAB///4D//////////4AAAAAAf//gD//////////gAAAAAAP/wAD//////////AAAAAAAH8AAB/////////+AAAAAAAAAAAAf////////8AAAAAAAAAAAAP////////8AAAAAAAAAAAH/////////8AAAAAAAAAAB///4B/////4AAAAAAAAAAB///gAD////wAAAAAAAAAAA//+AAAB///AAAAAAAAAAAAP/4AAAAD/wAAAAAAAAAAAAD/wAAAAH/gAAAAAAAAAAAAB/4AAAAf/gAAAAAAAAAAAAA//gAAA//gAAAAAAAAAAAAAcH+AAP//gAAAAAAAAAAAAAeAfAAH//gAAAAAAAAAAAAAeAHgAH//gAAAAAAAAAAAAA+ADwAOH/gAAAAAAAAAAAAAeADwA8AAAAAAAAAAAAAAAAEAAwD4AAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="];
-  var REST = 2, HOLD = 5; // plate 4 (mid stride) and plate 7 (head up) of the original eleven
-  var POSE = 6;           // the pose held at rest: full stride, as in the logo
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB/AAAAAAAAAAAAAAAAAAAAP/4AAAAAAAAAAAAAAAAAAB//+AAAAAAAAAAAAAAAAAAH///AAAAAAAAAAAAAAAAAAH///wAAAAAAAAAAAAAAAAAP///8AAAAAAAAAAAAAAAAAP////AAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAAP////wAAAAAAAAAAAAAAAf//wP/wAAAAAAAB//4D//////gACAAAAAAAAP//////////gAAAAAAAAAP///////////AAAAAA/f/////////////+AAAAAB///////////////+AAAAAB////7//////////8AAAAAB////D//////////8AAAAAB///4D//////////4AAAAAAf//gD//////////gAAAAAAP/wAD//////////AAAAAAAH8AAB/////////+AAAAAAAAAAAAf////////8AAAAAAAAAAAAP////////8AAAAAAAAAAAH/////////8AAAAAAAAAAB///4B/////4AAAAAAAAAAB///gAD////wAAAAAAAAAAA//+AAAB///AAAAAAAAAAAAP/4AAAAD/wAAAAAAAAAAAAD/wAAAAH/gAAAAAAAAAAAAB/4AAAAf/gAAAAAAAAAAAAA//gAAA//gAAAAAAAAAAAAAcH+AAP//gAAAAAAAAAAAAAeAfAAH//gAAAAAAAAAAAAAeAHgAH//gAAAAAAAAAAAAA+ADwAOH/gAAAAAAAAAAAAAeADwA8AAAAAAAAAAAAAAAAEAAwD4AAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    // the standing plate: not Muybridge, drawn for Paddock to the same proportions (scripts/gen-stand-plate.py)
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAcAAAAAAAAAAAAAAAAAAAAAeAAAAAAAAAAAAAAAAAAAAD/4AAAAAAAAAAAAAAAAAAAP/+AAAAAAAAAAAAAAAAAAA///wAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAH////AAAAAAAAAAAAAAAAAP////gAAAAAAAAAAAAAAAAf////4AAAAAAAAAAAAAAAB/////+AAAAAAAAAAAAAAAH//////AAAAAAAAAAH+AAA///+P//gAAAAAAAAH////////8D//gAAAAAAAB/////////4AB/AAAAAAAAD/////////4AAAAAAAAAAAH/////////wAAAAAAAAAAAP/////////gAAAAAAAAAAAP/////////gAAAAAAAAAAAf/////////AAAAAAAAAAAAf/////////AAAAAAAAAAAAf////////+AAAAAAAAAAAA/////////+AAAAAAAAAAAA+////////8AAAAAAAAAAAA+////////8AAAAAAAAAAAA+f///////4AAAAAAAAAAAA+f///////wAAAAAAAAAAAA+P///////wAAAAAAAAAAAA+P//8AD//wAAAAAAAAAAAA+H//4AD/fwAAAAAAAAAAAA8H//4AB+fwAAAAAAAAAAAA8H+/wAB+fgAAAAAAAAAAAA8H+/wAB+fgAAAAAAAAAAAA8D8fgAB+fgAAAAAAAAAAAA8D8fgAB+PgAAAAAAAAAAAAYD8fgAA+PgAAAAAAAAAAAAYB8PgAA8PAAAAAAAAAAAAAAB8PgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA8HgAA8PAAAAAAAAAAAAAAA+HwAAeHgAAAAAAAAAAAAAA+HwAA/HwAAAAAAAAAAAAAAMBgAAODgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="];
+  var REST = 2, HOLD = 5; // plate 4 (legs gathered) and plate 7 (head up) of the original eleven
   var N = B64.length;
+  var NG = N - 1;         // the gallop is plates 0..NG-1
+  var STAND = NG;         // the last plate: standing. It is the pose at rest
+  var POSE = STAND;
 
   var PLATES = B64.map(function (s) {
     var bin = atob(s), out = new Uint8Array(CELLS);
     for (var i = 0; i < CELLS; i++) out[i] = (bin.charCodeAt(i >> 3) >> (7 - (i & 7))) & 1;
     return out;
   });
-  // where the tail leaves the body, averaged over the plates (columns, rows)
-  var TAIL = (function () {
+  // where the tail leaves the body (columns, rows): averaged over the gallop
+  // plates, and separately for the standing plate, whose tail hangs
+  function tailOf(list) {
     var cx = 0, cy = 0;
-    PLATES.forEach(function (p) {
+    list.forEach(function (p) {
       var min = COLS;
       for (var r = 6; r < 30; r++) for (var c = 0; c < COLS; c++) if (p[r * COLS + c]) { if (c < min) min = c; break; }
       var sy = 0, n = 0;
       for (r = 4; r < 34; r++) for (c = min; c < min + 6; c++) if (p[r * COLS + c]) { sy += r; n++; }
       cx += min; cy += n ? sy / n : 14;
     });
-    return { c: cx / N, r: cy / N };
-  })();
+    return { c: cx / list.length, r: cy / list.length };
+  }
+  var TAIL = tailOf(PLATES.slice(0, NG)), TAIL_STAND = tailOf([PLATES[STAND]]);
 
   var BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
     3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
@@ -120,8 +127,10 @@
     var mode = 'dark', ink = '236,230,218';
     var cur = { heat: 0, sat: 1, gain: 1, drift: 1, flow: 1 };
     var tgt = MOODS.calm;
-    var wts = new Float32Array(N); wts[POSE] = 1;
-    var plate = POSE, platePhase = POSE, tick = 0, flareT = -1;
+    var wts = new Float32Array(N); wts[STAND] = 1;
+    var plate = REST, platePhase = REST, tick = 0, flareT = -1; // the gallop frame behind the standing one
+    var standW = 1;                      // how much of the picture is the standing plate (it dissolves in and out)
+    var tailC = TAIL_STAND.c, tailR = TAIL_STAND.r;
     var wakeT = 0;                       // the wake's own clock, so its speed can change without a jump
     var runOn = false, strideUntil = 0;  // galloping: while asked to, and for a stride or two after a catch
     var raf = 0, last = 0, running = false, visible = true;
@@ -194,7 +203,7 @@
     function paintWake(time, flare) {
       var cols = small.width, rows = small.height, px = img.data, L = lut(mode);
       px.fill(0);
-      var wx = (ox + TAIL.c * cw) / w, wy = (oy + TAIL.r * ch) / h;
+      var wx = (ox + tailC * cw) / w, wy = (oy + tailR * ch) / h;
       var heat = Math.max(cur.heat, flare), sat = cur.sat, gain = cur.gain * (1 + 0.9 * flare);
       var span = 0.56 + 0.44 * heat;
       for (var j = 0; j < rows; j++) {
@@ -299,10 +308,13 @@
     }
 
     // ---- animation ----
+    // the gallop frame to stop on: the mood's own if it holds one, else the
+    // gathered frame, the nearest thing in a gallop to standing
+    function landing() { return tgt.pose < NG ? tgt.pose : REST; }
     function galloping(now) {
-      // run while asked to, through the stride that follows a catch, and then
-      // on to the frame that is the resting pose: the horse lands, it never morphs
-      return !isStatic() && (runOn || now < strideUntil || plate !== tgt.pose);
+      // run while asked to, through the strides that follow a catch, and then
+      // on to the landing frame: the horse arrives, it never morphs mid-stride
+      return !isStatic() && (runOn || now < strideUntil || plate !== landing());
     }
     function settled() {
       return cur.heat === tgt.heat && cur.sat === tgt.sat && cur.gain === tgt.gain && flareT < 0;
@@ -318,14 +330,23 @@
       cur.flow += ((run || flareT >= 0 ? 3 : tgt.flow) - cur.flow) * (snap ? 1 : 1 - Math.exp(-dt / 0.5));
       tick += dt * cur.drift * 0.5 * TUNE.light;
       wakeT += dt * 1000 * cur.flow * TUNE.flow;
-      if (run) { platePhase += dt * GALLOP_FPS; plate = Math.floor(platePhase) % N; }
-      else { plate = tgt.pose; platePhase = plate; }
-      // one plate at a time, cut cleanly: a blend of two poses is a horse with eight legs
-      for (var k = 0; k < N; k++) wts[k] = k === plate ? 1 : 0;
+      if (run) { platePhase += dt * GALLOP_FPS; plate = Math.floor(platePhase) % NG; }
+      else { plate = landing(); platePhase = plate; }
+      // Within the gallop, one plate at a time, cut cleanly: a blend of two
+      // strides is a horse with eight legs. Standing is not a frame of the
+      // gallop, so the horse dissolves into and out of it, once, quickly.
+      var wantStand = !run && tgt.pose === STAND ? 1 : 0;
+      standW = snap ? wantStand : standW + (wantStand - standW) * (1 - Math.exp(-dt / 0.1));
+      if (Math.abs(standW - wantStand) < 0.012) standW = wantStand;
+      for (var k = 0; k < NG; k++) wts[k] = k === plate ? 1 - standW : 0;
+      wts[STAND] = standW;
+      tailC = TAIL.c + (TAIL_STAND.c - TAIL.c) * standW;
+      tailR = TAIL.r + (TAIL_STAND.r - TAIL.r) * standW;
     }
     function animating(now) {
       if (isStatic()) return false;
-      return tgt.drift > 0 || tgt.flow > 0 || flareT >= 0 || !settled() || galloping(now) || cur.drift > 0.01 || cur.flow > 0.01;
+      return tgt.drift > 0 || tgt.flow > 0 || flareT >= 0 || !settled() || galloping(now) || cur.drift > 0.01 || cur.flow > 0.01 ||
+        (standW > 0 && standW < 1);
     }
     function frame(now) {
       raf = 0;
@@ -368,7 +389,7 @@
       // a catch: the wake flares and the horse takes two strides, then lands
       flare: function () {
         if (isStatic()) return;
-        flareT = performance.now(); strideUntil = flareT + 2 * N / GALLOP_FPS * 1000;
+        flareT = performance.now(); strideUntil = flareT + 2 * NG / GALLOP_FPS * 1000;
         if (tgt.heat > cur.heat) cur.heat = tgt.heat;
         kick();
       },

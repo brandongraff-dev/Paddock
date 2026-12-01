@@ -3,7 +3,7 @@
 **Paddock plants fake credentials on your machine and names whatever touches them.**
 
 <p>
-  <img src="docs/img/widget-calm.png" alt="The Paddock widget: the horse and its blue wake, All quiet" width="230">
+  <img src="docs/img/widget-calm.png" alt="The Paddock widget: the horse standing with its blue wake, All quiet" width="230">
   <img src="docs/img/widget-caught.png" alt="The widget after a catch, showing which program read the decoy" width="230">
   <img src="docs/img/widget-setup.png" alt="The first-run screen: what Paddock does and one Set up button" width="230">
 </p>
@@ -63,7 +63,7 @@ does and asks for permission when you press **Set up Paddock**.
 
 - **The horse and its wake** tell you the state at a glance. A cool blue wake is quiet. An ember wake
   with the head up means something took the bait. Grey means limited or paused.
-- **It stays calm.** The horse holds its pose and the wake drifts slowly. It only gallops for a moment
+- **It stays calm.** The horse stands and the wake drifts slowly. It only gallops for a moment
   when a test runs or a catch lands. Settings has an Animation switch if you want it completely still.
 - **The card** under the headline is the last catch: the program that read the decoy and the chain of
   programs that launched it. Click it for details, a shareable image, or an evidence file.

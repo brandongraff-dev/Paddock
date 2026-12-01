@@ -17,9 +17,9 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   elevated (`paddock setup-arm`), so there is no second prompt on first launch. The licence page is gone.
   Elevation is a plain `ShellExecute` "runas", no longer a hidden PowerShell.
 - **Calmer widget animation.** The horse no longer gallops on a loop (a slow cross-fade between poses, with
-  digits swapping all over it). At rest it holds one pose, its digits stay put under a drifting light, and
-  the wake flows slowly as one body. It gallops in clean frames only during a test or a catch, then lands
-  back in its pose. Settings has an Animation switch that holds the picture still.
+  digits swapping all over it). At rest it stands (a new standing plate, drawn to match the gallop
+  plates), its digits stay put under a drifting light, and the wake flows slowly as one body. It gallops in
+  clean frames only during a test or a catch, then stands again. Settings has an Animation switch that holds the picture still.
 - **No dashboard button.** The widget has two actions (Run a test, Pause). Settings gained protection
   status with a one-click Fix for limited mode, recent catches and a notifications switch; the browser
   dashboard is a small "Advanced" link.

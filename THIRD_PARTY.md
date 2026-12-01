@@ -23,7 +23,8 @@ USE OR PERFORMANCE OF THIS SOFTWARE.
 ## Eadweard Muybridge, "The Horse in Motion" (1878)
 
 The widget's galloping silhouette (`internal/dash/web/widget/art.js`) and the Paddock mark are derived from Muybridge's
-plates, which are in the public domain. The frames are the same one-bit plates the website uses.
+plates, which are in the public domain. The frames are the same one-bit plates the website uses. The standing plate is
+Paddock's own drawing (`scripts/gen-stand-plate.py`).
 
 ## go-webview2 (the native widget window on Windows)
 
