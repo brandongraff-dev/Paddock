@@ -43,6 +43,10 @@ the watcher paths have not yet run on real machines.** Please report what you se
   an install shows one permission prompt.
 - `paddockw.exe` is the same program linked for the Windows subsystem; the installer's shortcut and the
   scheduled tasks use it so no console window appears.
+- The native window is shown before its WebView2 is created (one created in a hidden window can load without
+  painting). The page reports its first painted frame; without it the host reloads twice, then opens the
+  browser app window instead and notes the failure in `~/.paddock/widget-native-failed` (two for a version
+  and the native window is skipped). `~/.paddock/widget.log` records each step.
 - Untested on a real box by the maintainers of this change: the native widget window (WebView2 host, tray
   icon, drag, DPI scaling), `setup-arm` under Setup, the in-widget setup flow's UAC hand-over, and the Inno
   script changes. They compile and vet for `windows/amd64` and `windows/arm64`; the page itself and the

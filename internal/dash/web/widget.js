@@ -26,6 +26,14 @@
   var hostPort = window.chrome && window.chrome.webview;
   var hosted = !!(window.__paddockHost && hostPort);
   function hostSend(cmd) { try { hostPort.postMessage(cmd); } catch (e) { /* no host */ } }
+  if (hosted) {
+    // "ready": this script is running. "painted": a frame reached the screen
+    // (animation frames only fire for a page that is actually visible). The
+    // host waits for the second and falls back to a browser window without it.
+    hostSend('ready');
+    window.addEventListener('error', function (e) { hostSend('page:error ' + (e && e.message ? e.message : 'unknown')); });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { hostSend('painted'); }); });
+  }
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ---------- tiny helpers ---------- */

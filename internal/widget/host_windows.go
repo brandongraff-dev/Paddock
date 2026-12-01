@@ -50,9 +50,11 @@ type HostOptions struct {
 	Topmost bool
 	Debug   bool // allow DevTools and the context menu
 	// OnCommand receives page messages the host does not handle itself
-	// ("setup", "open:/", ...). It runs on its own goroutine.
+	// ("setup", "open:/", "painted", ...). It runs on its own goroutine.
 	OnCommand func(h *Host, cmd string)
-	Logf      func(format string, a ...any)
+	// OnStart runs on its own goroutine once the window is on screen.
+	OnStart func(h *Host)
+	Logf    func(format string, a ...any)
 }
 
 // Host is a running native widget window.
@@ -101,6 +103,8 @@ var (
 	procSetDpiContext    = user32.NewProc("SetProcessDpiAwarenessContext")
 	procSetDPIAware      = user32.NewProc("SetProcessDPIAware")
 	procGetDpiForSystem  = user32.NewProc("GetDpiForSystem")
+	procSetProp          = user32.NewProc("SetPropW")
+	procGetProp          = user32.NewProc("GetPropW")
 	procCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
 	procShellNotifyIcon  = shell32.NewProc("Shell_NotifyIconW")
 	procDwmSetWindowAttr = dwmapi.NewProc("DwmSetWindowAttribute")
@@ -350,9 +354,18 @@ func RunHost(o HostOptions) error {
 		procDwmSetWindowAttr.Call(hwnd, dwmBorderColor, uintptr(unsafe.Pointer(&border)), 4)
 	}
 
+	// Show the (still empty, dark) window first. A WebView2 created inside a
+	// hidden window can stay invisible after the window is shown: the page
+	// loads and runs but nothing is painted, which is what an all-dark widget
+	// is. Created inside a visible window it paints normally.
+	if o.Topmost {
+		h.setTopmost(true)
+	}
+	procShowWindow.Call(hwnd, swShow)
+	procSetForeground.Call(hwnd)
+
 	// The web view. Any failure in here ends the process (see the error
-	// callback): the window is still hidden, so nothing flashes, and the
-	// launcher falls back to a browser app window.
+	// callback) and the launcher falls back to a browser app window.
 	web := edge.NewChromium()
 	web.DataPath = o.DataDir
 	web.SetErrorCallback(func(err error) {
@@ -363,6 +376,10 @@ func RunHost(o HostOptions) error {
 	})
 	web.MessageCallback = func(message string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		h.command(message)
+	}
+	web.NavigationCompletedCallback = func(*edge.ICoreWebView2, *edge.ICoreWebView2NavigationCompletedEventArgs) {
+		h.logf("navigation completed")
+		h.reveal()
 	}
 	// The embedded Edge engine must never show browser UI of its own.
 	web.AdditionalBrowserArgs = []string{"--disable-features=msSmartScreenProtection,msImplicitSignin,msWebOOUI,msPdfOOUI", "--no-first-run"}
@@ -390,12 +407,15 @@ func RunHost(o HostOptions) error {
 
 	h.taskbar = registerMessage("TaskbarCreated")
 	h.addTray()
-	if o.Topmost {
-		h.setTopmost(true)
-	}
-	procShowWindow.Call(hwnd, swShow)
-	procSetForeground.Call(hwnd)
+	h.reveal()
 	web.Focus()
+	// tell the launcher the window is up (it falls back to a browser window otherwise)
+	if prop, err := windows.UTF16PtrFromString(readyProp); err == nil {
+		procSetProp.Call(hwnd, uintptr(unsafe.Pointer(prop)), 1)
+	}
+	if o.OnStart != nil {
+		go o.OnStart(h)
+	}
 
 	var m winMsg
 	for {
@@ -494,8 +514,24 @@ func hostWndProc(hwnd, msg, wp, lp uintptr) uintptr {
 	return r
 }
 
+// reveal makes the web view paint: visible, the size of the window, and
+// told where the window is. Turning visibility off and on again is the known
+// cure for a WebView2 that came up invisible (WebView2Feedback issue 1077).
+func (h *Host) reveal() {
+	if !h.ready {
+		return
+	}
+	_ = h.web.Hide()
+	_ = h.web.Show()
+	h.web.Resize()
+	_ = h.web.NotifyParentWindowPositionChanged()
+}
+
 // command handles one message from the page. It runs on the UI thread.
 func (h *Host) command(cmd string) {
+	if cmd == "ready" {
+		h.reveal() // the page's script is running; make sure it can be seen
+	}
 	switch {
 	case cmd == "drag":
 		// hand the mouse to Windows as if the title bar had been grabbed
@@ -647,9 +683,23 @@ func (h *Host) drain() {
 		return
 	}
 	for _, js := range list {
+		if url, ok := strings.CutPrefix(js, navPrefix); ok {
+			h.web.Navigate(url)
+			continue
+		}
 		h.web.Eval(js)
 	}
 }
+
+// navPrefix marks a queued item as a URL to load rather than a script to run.
+const navPrefix = "\x00navigate:"
+
+// Navigate loads url in the window. Safe from any goroutine.
+func (h *Host) Navigate(url string) { h.Eval(navPrefix + url) }
+
+// Show brings the window to the front (out of the tray if need be). Safe
+// from any goroutine.
+func (h *Host) Show() { procPostMessage.Call(h.hwnd, wmTray, 0, wmLButtonUp) }
 
 // Close closes the window for real. Safe from any goroutine.
 func (h *Host) Close() { procPostMessage.Call(h.hwnd, wmQuit, 0, 0) }
@@ -670,12 +720,20 @@ func Quit() {
 	}
 }
 
-// HostVisible reports whether a native widget window exists and is showing.
-func HostVisible() bool {
+// readyProp is a window property the host sets once its web view exists.
+const readyProp = "PaddockWidgetReady"
+
+// HostReady reports whether a native widget window exists and its web view
+// came up (the window itself appears a moment earlier, still empty).
+func HostReady() bool {
 	h, ok := hostWindow()
 	if !ok {
 		return false
 	}
-	v, _, _ := procIsWindowVisible.Call(h)
+	prop, err := windows.UTF16PtrFromString(readyProp)
+	if err != nil {
+		return false
+	}
+	v, _, _ := procGetProp.Call(h, uintptr(unsafe.Pointer(prop)))
 	return v != 0
 }

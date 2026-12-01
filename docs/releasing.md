@@ -11,17 +11,17 @@
 Local dry run: `make build-all checksums` produces `dist/paddock_<version>_<os>_<arch>[.exe]` plus
 `dist/sha256sums.txt`. `dist/` is gitignored.
 
-## Cutting a release (v0.2.0 is next)
+## Cutting a release (v0.2.1 is next)
 
 The website's download buttons and the install scripts fetch from the **latest release**, so a change
-reaches people only when a release is cut. The `## [0.2.0]` heading in `CHANGELOG.md` is already dated.
+reaches people only when a release is cut. The `## [0.2.1]` heading in `CHANGELOG.md` is already dated.
 Easiest, no git needed: on GitHub open **Actions, release, Run workflow**, pick branch `main`, leave version
-`0.2.0`, and run. The workflow creates the `v0.2.0` tag and the release itself. Or from a terminal:
+`0.2.1`, and run. The workflow creates the `v0.2.1` tag and the release itself. Or from a terminal:
 
 ```sh
 git checkout main && git pull
-git tag -a v0.2.0 -m "Paddock 0.2.0"
-git push origin v0.2.0
+git tag -a v0.2.1 -m "Paddock 0.2.1"
+git push origin v0.2.1
 ```
 
 The workflow publishes release notes from the matching `CHANGELOG.md` section (it fails if there is none).
