@@ -2,7 +2,7 @@
 .lp-download {
   display: flex;
   justify-content: center;
-  padding: clamp(72px, 12vh, 120px) 20px clamp(24px, 4vh, 40px);
+  padding: clamp(72px, 12vh, 120px) 20px clamp(64px, 9vh, 96px);
   background: #0e0c0a;
   border-top: 1px solid rgba(236, 226, 208, 0.1);
   scroll-margin-top: 0;

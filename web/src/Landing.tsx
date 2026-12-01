@@ -2,8 +2,8 @@ import DigitHorse from "./brand/DigitHorse";
 import HorseMark from "./brand/HorseMark";
 import Wordmark from "./brand/Wordmark";
 import PixelField from "./brand/PixelField";
+import FooterScene from "./brand/FooterScene";
 import Download from "./landing/Download";
-import BearFooter from "./landing/BearFooter";
 import { useInView } from "./landing/hooks";
 import calmImg from "./assets/widget-calm.webp";
 import alertImg from "./assets/widget-alert.webp";
@@ -12,13 +12,19 @@ import "./styles/download.css";
 
 /**
  * Public landing page, as small as it gets: the hero (the one piece of art),
- * the two widget screenshots as the body, the download unit, the bear footer.
+ * the two widget screenshots as the body, the download unit, the original footer scene.
  */
 
 const REPO = "https://github.com/brandongraff-dev/Paddock";
+const FOOTER_LINKS: { title: string; links: [string, string][] }[] = [
+  { title: "Product", links: [["Download", "#download"], ["Source", REPO]] },
+  { title: "Project", links: [["Source", REPO], ["Issues", `${REPO}/issues`], ["Contributing", `${REPO}/blob/main/CONTRIBUTING.md`], ["Documentation", `${REPO}#readme`]] },
+  { title: "Security", links: [["Security policy", `${REPO}/blob/main/SECURITY.md`], ["Report a vulnerability", `${REPO}/security/advisories/new`], ["Code of conduct", `${REPO}/blob/main/CODE_OF_CONDUCT.md`]] },
+];
 
 export default function Landing() {
   const isPhone = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
+  const [megaRef, megaIn] = useInView<HTMLDivElement>(0.6);
   const [shotsRef, shotsIn] = useInView<HTMLUListElement>(0.15);
 
   return (
@@ -98,7 +104,32 @@ export default function Landing() {
       <Download />
       </div>
 
-      <BearFooter />
+      <footer className="lp-footer">
+        <FooterScene className="lp-footer-px" />
+        <div className="lp-footer-in">
+          <div className="lp-footer-cta">
+            <h2>Leave something out.</h2>
+          </div>
+          <div className="lp-footer-grid">
+            <div className="lp-footer-brand" ref={megaRef}>
+              <div className={`lp-footer-logo${megaIn ? " in" : ""}`}>
+                <HorseMark size={34} />
+                <Wordmark height={30} shimmer />
+              </div>
+              <p>Leave something out. See who takes it.</p>
+            </div>
+            {FOOTER_LINKS.map((col) => (
+              <nav key={col.title} aria-label={col.title}>
+                <h5>{col.title}</h5>
+                {col.links.map(([label, href]) => (
+                  <a key={label} href={href} {...(href.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>{label}</a>
+                ))}
+              </nav>
+            ))}
+          </div>
+          <p className="lp-footer-fine">Free. No telemetry. Made with oats.</p>
+        </div>
+      </footer>
     </div>
   );
 }
