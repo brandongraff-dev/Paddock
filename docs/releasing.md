@@ -30,20 +30,16 @@ release and tag (`git push --delete origin v0.1.0; git tag -d v0.1.0`) and tag a
 Test the install scripts without GitHub: serve a directory laid out as `download/v<ver>/<files>` and set
 `PADDOCK_BASE_URL=http://127.0.0.1:8000 PADDOCK_VERSION=<ver>` (both `install.sh` and `install.ps1`).
 
-## Website (GitHub Pages)
+## Website (Vercel)
 
-`.github/workflows/pages.yml` deploys `site/` on every push to `main` that touches `site/**`, or by hand
-(Actions, pages, Run workflow). The site is built from `web/` with `cd web && npm run build:site` and the
-result in `site/` is committed. One-time manual setup:
+The site is plain static files in `site/`, built from `web/` with `cd web && npm run build:site` (the result in
+`site/` is committed). `site/vercel.json` carries the security headers and says there is no build step.
+One-time setup in Vercel:
 
-1. Repo Settings, Pages, Build and deployment, Source: **GitHub Actions**.
-2. Settings, Pages, Custom domain: `openpaddock.dev` (`site/CNAME` already says so), then tick Enforce HTTPS
-   once the certificate is issued.
-3. DNS at the registrar for the apex `openpaddock.dev`:
-   - `A` records: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
-   - `AAAA` records: `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`
-   - `CNAME` `www` -> `brandongraff-dev.github.io`
-4. `site/_headers` is a Netlify/Cloudflare convention and is ignored by GitHub Pages.
+1. Add New, Project, import `brandongraff-dev/Paddock`.
+2. Root Directory: `site`. Framework Preset: Other. Leave the build and install commands empty.
+3. Production Branch: `main`. Every push to `main` then deploys; other branches get preview URLs.
+4. Domains: add `openpaddock.dev` last, after checking the preview, and follow the DNS records Vercel shows.
 
 **Never verified:** the release workflow end to end (the `aliases` step in particular; if it fails every
 site download link 404s), the Inno build, winget/scoop/brew manifests, `shellcheck` on `install.sh`.
