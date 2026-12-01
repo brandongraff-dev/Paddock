@@ -75,9 +75,18 @@ jobs:
           cd ..
           # Fill the templates (sha placeholders) so maintainers can copy them to the tap/winget/scoop repos.
           bash scripts/render-manifests.sh "${GITHUB_REF_NAME#v}" dist/sha256sums.txt dist/manifests
+      - name: release notes from CHANGELOG.md
+        run: |
+          v=${GITHUB_REF_NAME#v}
+          awk -v h="## [$v]" 'index($0,h)==1{p=1;next} /^## \[/{p=0} p' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || { echo "no CHANGELOG.md section for $v"; exit 1; }
+          cat release-notes.md
       - uses: softprops/action-gh-release@v2
         with:
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: false
+          prerelease: false
+          draft: false
           files: |
             dist/*.zip
             dist/*.tar.gz

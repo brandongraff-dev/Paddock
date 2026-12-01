@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-01
 
 First public release.
 

@@ -5,12 +5,13 @@ import PixelField from "./brand/PixelField";
 import FooterScene from "./brand/FooterScene";
 import GallopTrail from "./brand/GallopTrail";
 import DitherRule from "./brand/DitherRule";
-import CtaBox from "./landing/CtaBox";
+import Download from "./landing/Download";
 import Faq from "./landing/Faq";
 import Showcase from "./landing/Showcase";
 import HowItWorks from "./landing/HowItWorks";
 import { useInView } from "./landing/hooks";
 import "./styles/landing.css";
+import "./styles/download.css";
 
 /**
  * Public landing page. Old-plate photography meets an instrument panel:
@@ -99,10 +100,6 @@ export default function Landing() {
         </footer>
       </section>
 
-      <section className="lp-cta-strip" id="download" aria-label="Download">
-        <CtaBox className="cta-strip" />
-      </section>
-
       <DitherRule className="lp-rule-dither" />
       <Showcase />
       <HowItWorks />
@@ -125,6 +122,7 @@ export default function Landing() {
 
 
       <Faq />
+      <Download />
       </div>
 
       <footer className="lp-footer">
@@ -132,7 +130,12 @@ export default function Landing() {
         <div className="lp-footer-in">
           <div className="lp-footer-cta">
             <h2>Leave something out.</h2>
-            <CtaBox className="cta-footer" />
+            <div className="cta cta-footer">
+              <div className="cta-pill">
+                <span className="cta-file mono">Windows · macOS · Linux</span>
+                <a href="#download">Download</a>
+              </div>
+            </div>
           </div>
           <div className="lp-footer-grid">
             <div className="lp-footer-brand" ref={megaRef}>

@@ -2,14 +2,16 @@
 Paddock installer for Windows.
   irm https://raw.githubusercontent.com/brandongraff-dev/Paddock/main/scripts/install.ps1 | iex
 Optional: $env:PADDOCK_VERSION = "0.1.0"
+Testing: $env:PADDOCK_BASE_URL = "http://127.0.0.1:8000" (serves <base>/download/v<ver>/<files>; needs PADDOCK_VERSION)
 #>
 $ErrorActionPreference = "Stop"
 $repo = "brandongraff-dev/Paddock"
-$base = "https://github.com/$repo/releases"
+$base = if ($env:PADDOCK_BASE_URL) { $env:PADDOCK_BASE_URL.TrimEnd("/") } else { "https://github.com/$repo/releases" }
 
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 if ($env:PADDOCK_VERSION) { $ver = $env:PADDOCK_VERSION.TrimStart("v") }
 else {
+  if ($env:PADDOCK_BASE_URL) { throw "PADDOCK_BASE_URL needs PADDOCK_VERSION" }
   $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/latest"
   $ver = ([string]$rel.tag_name).TrimStart("v")
   if (-not $ver) { throw "could not find the latest release" }

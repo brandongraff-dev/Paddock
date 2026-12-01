@@ -2,10 +2,12 @@
 # Paddock installer for Linux and macOS.
 #   curl -fsSL https://raw.githubusercontent.com/brandongraff-dev/Paddock/main/scripts/install.sh | sh
 # Optional: PADDOCK_VERSION=0.1.0  PADDOCK_INSTALL_DIR=/some/dir
+# Testing: PADDOCK_BASE_URL=http://127.0.0.1:8000 serves <base>/download/v<ver>/<files> (needs PADDOCK_VERSION).
 set -eu
 
 REPO="brandongraff-dev/Paddock"
-BASE="https://github.com/$REPO/releases"
+BASE=${PADDOCK_BASE_URL:-"https://github.com/$REPO/releases"}
+BASE=${BASE%/}
 
 say() { printf '%s\n' "$*"; }
 die() { printf 'paddock install: %s\n' "$*" >&2; exit 1; }
@@ -41,6 +43,7 @@ fi
 if [ -n "${PADDOCK_VERSION:-}" ]; then
   ver=${PADDOCK_VERSION#v}
 else
+  [ -z "${PADDOCK_BASE_URL:-}" ] || die "PADDOCK_BASE_URL needs PADDOCK_VERSION"
   # The /releases/latest URL redirects to .../tag/vX.Y.Z
   tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "$BASE/latest") || die "could not find the latest release"
   ver=${tag##*/v}
