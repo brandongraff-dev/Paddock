@@ -31,6 +31,8 @@ func (s *server) routes() {
 	m.HandleFunc("GET /{$}", s.static("index.html", "text/html; charset=utf-8"))
 	m.HandleFunc("GET /app.js", s.static("app.js", "text/javascript; charset=utf-8"))
 	m.HandleFunc("GET /styles.css", s.static("styles.css", "text/css; charset=utf-8"))
+	// Pico CSS (MIT), vendored: the dashboard's base UI kit. See THIRD_PARTY.md.
+	m.HandleFunc("GET /pico.min.css", s.static("pico.min.css", "text/css; charset=utf-8"))
 	// The Paddock mark (the site's favicon). /horse.svg is the old name.
 	m.HandleFunc("GET /favicon.svg", s.static("favicon.svg", "image/svg+xml"))
 	m.HandleFunc("GET /horse.svg", s.static("favicon.svg", "image/svg+xml"))

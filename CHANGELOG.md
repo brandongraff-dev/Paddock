@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Changed
+- **The advanced dashboard (`paddock ui`) has a cleaner look.** Home and Settings are rebuilt on Pico CSS, a
+  small open-source UI kit that ships inside the binary (no network, same strict CSP). Home has a plain status
+  card, five overview tiles and a catches table. Settings groups everything into cards with standard switches and
+  inputs. The catch detail and replay pages use the same components.
+
 ## [0.2.1] - 2026-12-01
 
 ### Fixed
