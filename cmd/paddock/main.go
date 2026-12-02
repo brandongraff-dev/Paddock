@@ -16,7 +16,7 @@ import (
 
 // Set by -ldflags "-X main.version=... -X main.commit=...".
 var (
-	version = "0.2.1-dev"
+	version = "0.2.2-dev"
 	commit  = "none"
 )
 

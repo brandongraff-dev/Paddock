@@ -1,8 +1,8 @@
 /* ==========================================================================
    Paddock widget: design system
-   Calm, quiet, premium. The art (the landing page's digit-horse and pixel
-   aurora, drawn by /widget/art.js) is the only illustration; everything else
-   is type, hairlines and one accent.
+   Calm, quiet, premium. The art (the paddock at night: an aurora of dots,
+   hills, a fence and the horse, drawn by /widget/art.js) is the only
+   illustration; everything else is type, hairlines and one accent.
 
    GRID      8pt: 4 / 8 / 12 / 16 / 24. Outer gutter 16. Hit targets >= 44
              (tiles) or 32 (title-bar icon button).
@@ -148,6 +148,14 @@ symbol .fill { fill: currentColor; stroke: none; }
 .say h1 { font-size: 20px; line-height: 24px; font-weight: 600; letter-spacing: -.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .say .cap.warn { color: var(--text); }
+/* the numbers, and a week of activity as seven small bars (today is the lit one) */
+.stats { margin-top: 4px; height: 14px; display: flex; align-items: flex-end; gap: 14px; font-size: 11px; line-height: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats b { font-weight: 600; color: var(--text); }
+.spark { margin-left: auto; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; }
+.spark i { display: block; width: 3px; min-height: 2px; border-radius: 1px; background: var(--fill-3); transition: height .3s var(--ease), background .3s var(--ease); }
+.spark i.on { background: var(--text-3); }
+.spark i.today { background: var(--accent); }
+body[data-mood=alert] .spark i.today { background: var(--ember); }
 
 /* ---- cards: the last catch, and the nudge to full protection ---- */
 .card {

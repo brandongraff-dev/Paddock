@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.2] - 2026-12-02
+
+### Changed
+- **The widget's picture is now the paddock at night.** An aurora of dots flows slowly over two hills; in
+  front, a fence and the horse standing in its paddock, with a second horse further off. A quiet night is
+  green-blue, a catch turns the sky ember, limited is grey, paused is dim. It replaces the digit-horse and its
+  wake. The horse still gallops only for a test or a catch, and Animation off still holds it still.
+- **A stats line under the headline:** decoys armed, catches today, and seven small bars showing how often a
+  decoy was read on each of the last seven days (new `activity` field in the widget status).
+
 ## [0.2.1] - 2026-12-01
 
 ### Fixed

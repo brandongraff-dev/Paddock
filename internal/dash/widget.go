@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"path/filepath"
 	"runtime"
@@ -109,19 +110,23 @@ type WidgetStatus struct {
 	DegradedReason string `json:"degraded_reason,omitempty"`
 	// Guard is false when the page is served by a process with no guard in
 	// it (first run, or the guard is not running): the widget shows setup.
-	Guard        bool        `json:"guard"`
-	Planted      bool        `json:"planted"`               // a manifest exists (decoys are on disk)
-	CanSetup     bool        `json:"can_setup"`             // POST /api/widget/setup works here
-	SetupState   string      `json:"setup_state,omitempty"` // "", "running" or "failed"
-	SetupError   string      `json:"setup_error,omitempty"`
-	OS           string      `json:"os"`
-	Quiet        bool        `json:"quiet"` // desktop notifications are off
-	Decoys       int         `json:"decoys"`
-	CatchesToday int         `json:"catches_today"`
-	QuietReads   int         `json:"quiet_reads"`
-	Headline     string      `json:"headline"`
-	Fact         string      `json:"fact"`
-	Last         *widgetLast `json:"last,omitempty"`
+	Guard        bool   `json:"guard"`
+	Planted      bool   `json:"planted"`               // a manifest exists (decoys are on disk)
+	CanSetup     bool   `json:"can_setup"`             // POST /api/widget/setup works here
+	SetupState   string `json:"setup_state,omitempty"` // "", "running" or "failed"
+	SetupError   string `json:"setup_error,omitempty"`
+	OS           string `json:"os"`
+	Quiet        bool   `json:"quiet"` // desktop notifications are off
+	Decoys       int    `json:"decoys"`
+	CatchesToday int    `json:"catches_today"`
+	QuietReads   int    `json:"quiet_reads"`
+	// Activity is how many times a decoy was read on each of the last seven
+	// days, oldest first, today last. Everything counts (real catches, tests
+	// and quiet learning-mode reads): it is the widget's little bar chart.
+	Activity []int       `json:"activity"`
+	Headline string      `json:"headline"`
+	Fact     string      `json:"fact"`
+	Last     *widgetLast `json:"last,omitempty"`
 	// While a catch is fresh (mood "caught") these say what the widget
 	// settles to once the stamp has played.
 	SettledMood     Mood        `json:"settled_mood,omitempty"`
@@ -142,6 +147,19 @@ type widgetInputs struct {
 	Now      time.Time
 }
 
+// activityDays is how many days the widget's bar chart covers.
+const activityDays = 7
+
+// daysBefore says how many local days before today (whose midnight is given)
+// t falls: 0 is today, 1 yesterday. Negative means the future.
+func daysBefore(midnight, t time.Time) int {
+	t = t.In(midnight.Location())
+	y, m, d := t.Date()
+	day := time.Date(y, m, d, 0, 0, 0, 0, midnight.Location())
+	// round: a day is 23 or 25 hours long when the clocks change
+	return int(math.Round(midnight.Sub(day).Hours() / 24))
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, one)
@@ -158,8 +176,12 @@ func buildWidgetStatus(in widgetInputs) WidgetStatus {
 	var lastReal, lastDrill time.Time
 	var last *event.Catch
 	today, quiet := 0, 0
+	activity := make([]int, activityDays)
 	for i := range in.Catches {
 		c := in.Catches[i]
+		if d := daysBefore(midnight, c.Time); d >= 0 && d < activityDays {
+			activity[activityDays-1-d]++
+		}
 		if c.Learning && !c.Simulated {
 			quiet++
 			continue
@@ -186,7 +208,7 @@ func buildWidgetStatus(in widgetInputs) WidgetStatus {
 		LastReal: lastReal, LastDrill: lastDrill, Now: now})
 
 	ws := WidgetStatus{Mood: mood, Armed: armed, Paused: in.Info.Paused, Degraded: degraded,
-		Decoys: in.Decoys, CatchesToday: today, QuietReads: quiet, Version: in.Info.Version, Now: now}
+		Decoys: in.Decoys, CatchesToday: today, QuietReads: quiet, Activity: activity, Version: in.Info.Version, Now: now}
 	if degraded {
 		ws.DegradedHint = degradedTip
 		ws.DegradedReason = in.Info.Degraded

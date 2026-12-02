@@ -584,3 +584,35 @@ func TestFaviconIsTheMark(t *testing.T) {
 		}
 	}
 }
+
+// The widget's bar chart: decoy reads per local day for the last seven days,
+// oldest first, counting real catches, drills and quiet reads alike.
+func TestWidgetActivityByDay(t *testing.T) {
+	loc := time.FixedZone("test", 2*3600)
+	now := time.Date(2026, 12, 2, 15, 0, 0, 0, loc)
+	at := func(daysAgo, hour int) time.Time { return time.Date(2026, 12, 2-daysAgo, hour, 0, 0, 0, loc) }
+	ws := buildWidgetStatus(widgetInputs{
+		Info:     StatusInfo{Armed: true},
+		Manifest: true,
+		Decoys:   5,
+		Now:      now,
+		Catches: []event.Catch{
+			{ID: "a", Time: at(0, 9), Severity: "high"},
+			{ID: "b", Time: at(0, 1), Simulated: true},
+			{ID: "c", Time: at(1, 23), Learning: true},
+			{ID: "d", Time: at(6, 0)},
+			{ID: "e", Time: at(7, 23)},               // eight days back: off the chart
+			{ID: "f", Time: at(0, 9).UTC()},          // same instant as "a", in another zone
+			{ID: "g", Time: now.Add(48 * time.Hour)}, // a clock that jumped: ignored
+		},
+	})
+	want := []int{1, 0, 0, 0, 0, 1, 3}
+	if len(ws.Activity) != len(want) {
+		t.Fatalf("activity: %v", ws.Activity)
+	}
+	for i := range want {
+		if ws.Activity[i] != want[i] {
+			t.Fatalf("activity = %v, want %v", ws.Activity, want)
+		}
+	}
+}

@@ -85,22 +85,27 @@ host. Elsewhere, and as the fallback, it is a Chromium app window and those cont
 Its design system (8pt grid, a four-step type scale, system fonts, one patina-blue accent, ember reserved for a real
 catch, 1.5px line icons, one elevation) is written at the top of `widget.css`.
 
-- **One illustration.** `widget/art.js` is a dependency-free canvas port of the landing page's hero: Muybridge's
-  digit-horse (nine of the 132x49 one-bit plates from `web/src/brand/horseFrames.ts`) with the dithered pixel-aurora
-  wake streaming from its tail. Moods are changes of that one picture, never new characters: calm is a cool wake;
-  alert (a real catch in the last hour) holds the head-up plate with an ember wake; a fresh catch plays a single
-  ~1.4s ember flare; degraded is the same art in grey; off or paused is dimmed and still. The canvas is capped at
-  DPR 2, pauses when hidden or off-screen and is a single static frame under `prefers-reduced-motion` or with
-  Animation switched off in the widget's settings.
+- **One illustration.** `widget/art.js` is a dependency-free canvas drawing of the paddock at night: an aurora of
+  dots (a 4px grid, dithered) flowing over two hills, a post-and-rail fence, and the horse standing in its
+  paddock with a second horse further off. The horse is a clean silhouette made from the one-bit plates (nine of
+  Muybridge's 132x49 gallop plates from `web/src/brand/horseFrames.ts`, plus a standing plate drawn for Paddock by
+  `scripts/gen-stand-plate.py`), with the edge that faces the sky picked out in the aurora's colour. Moods are
+  changes of that one picture, never new characters: calm is a cool green-blue sky; alert (a real catch in the
+  last hour) is the same sky gone ember; a fresh catch flares it ember for about 1.4s; degraded is the sky in
+  grey; off or paused is dim and still. There is a light-theme palette of the same scene. The canvas is capped at
+  DPR 2, pauses when hidden or off-screen and is a single frame under `prefers-reduced-motion` or with Animation
+  switched off in the widget's settings.
 - **Motion is calm on purpose.** A widget sits in the corner of someone's eye all day, so nothing in it may jump
-  or stream. At rest the horse stands (a tenth plate, drawn for Paddock by `scripts/gen-stand-plate.py` to the
-  proportions of Muybridge's nine); its digits stay put and a soft light drifts down them; the wake flows slowly
-  as one body instead of rows sliding past each other. The horse gallops only while something is happening (a
-  test thief on the loose, a catch), at a real gallop's pace (12 plates a second) and in clean frames, never a
-  cross-fade of two strides. Standing is not a frame of the gallop, so it dissolves into the run and, after
-  running on to the gathered frame, back out of it, once and quickly. Alert keeps a gallop plate (head up). Measured over three seconds at rest against the earlier always-galloping version, the
-  average change per frame across the lit picture fell from about 2.4 to about 0.3 grey levels, and the share of
-  pixels jumping per frame from about 2.8% to zero. The knobs are `TUNE` at the top of `art.js`.
+  or stream. The sky moves slowly and all of a piece (each column of the aurora brightens and fades; nothing
+  slides past anything else) and the horse stands. It gallops only while something is happening (a test thief on
+  the loose, a catch), at a real gallop's pace (12 plates a second) and in clean frames, never a cross-fade of two
+  strides; standing is not a frame of the gallop, so it dissolves into the run and, after running on to the
+  gathered frame, back out of it, once and quickly. Measured over three seconds at rest, the average change per
+  frame across the lit picture is about 0.2 grey levels with no pixels jumping (the first, always-galloping
+  version: 2.4, with 2.8% of pixels jumping every frame).
+- **The numbers under the headline.** Decoys armed, catches today, and seven bars from `activity` in the status
+  payload: how many times a decoy was read on each of the last seven local days (real catches, tests and quiet
+  learning-mode reads alike), today last and lit.
 - **First run is a state of the page.** A widget served by a process with no guard in it (`guard: false` in the
   status) shows the setup screen. `cmd/paddock/setup.go` plants the decoys, frees the port, asks for rights and
   lets the guard take over the same address; the page keeps polling and carries on. There are no dialog boxes.
