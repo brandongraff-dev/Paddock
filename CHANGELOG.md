@@ -4,6 +4,11 @@ All notable changes to this project are documented here. Format: [Keep a Changel
 
 ## [0.2.3] - 2026-12-02
 
+### Changed
+- **The night sky is smooth now, and warm.** The aurora is three soft ribbons of light instead of a grid of
+  dots, with a mist of light in the valley and the same fence and horses in front. The everyday sky is warm
+  amber and rose; after a catch it turns hot red and brighter; limited is grey, paused is dim.
+
 ### Fixed
 - **The activity bars were all but invisible.** A day with no decoy reads was drawn as a faint 2-pixel dot,
   so on a quiet machine the graph was a row of specks. A quiet day is now a short, clearly visible bar, any
