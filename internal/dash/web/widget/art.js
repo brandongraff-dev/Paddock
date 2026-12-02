@@ -338,7 +338,8 @@
       ctx.imageSmoothingEnabled = true;
       // a second horse, further off by the fence, facing the other way
       var s = 0.56, fx = w * 0.2, fy = nearAt(fx) + h * 0.052;
-      stamp(STAND, mode === 'light' ? 0.55 : 0.9, fx - hw * s * (1 - 84 / COLS), fy - hh * s * (45.6 / ROWS), hw * s, hh * s, flare, true);
+      // (solid, like the near one: a see-through horse reads as a ghost, not as distance)
+      stamp(STAND, 1, fx - hw * s * (1 - 84 / COLS), fy - hh * s * (45.6 / ROWS), hw * s, hh * s, flare, true);
       // the horse: standing, or a gallop frame, or (briefly) one dissolving into the other
       stamp(plate, 1 - standW, hx, hy, hw, hh, flare, false);
       stamp(STAND, standW, hx, hy, hw, hh, flare, false);
