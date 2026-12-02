@@ -3,7 +3,7 @@
 **Paddock plants fake credentials on your machine and names whatever touches them.**
 
 <p>
-  <img src="docs/img/widget-calm.png" alt="The Paddock widget: the horse standing with its blue wake, All quiet" width="230">
+  <img src="docs/img/widget-calm.png" alt="The Paddock widget: a horse in its paddock under an aurora, All quiet" width="230">
   <img src="docs/img/widget-caught.png" alt="The widget after a catch, showing which program read the decoy" width="230">
   <img src="docs/img/widget-setup.png" alt="The first-run screen: what Paddock does and one Set up button" width="230">
 </p>
@@ -61,10 +61,12 @@ does and asks for permission when you press **Set up Paddock**.
 
 ## The widget
 
-- **The horse and its wake** tell you the state at a glance. A cool blue wake is quiet. An ember wake
-  with the head up means something took the bait. Grey means limited or paused.
-- **It stays calm.** The horse stands and the wake drifts slowly. It only gallops for a moment
-  when a test runs or a catch lands. Settings has an Animation switch if you want it completely still.
+- **The picture** is the paddock at night: the horse standing by its fence under an aurora. A cool
+  green-blue sky is quiet. An ember sky means something took the bait. Grey means limited or paused.
+- **It stays calm.** The sky drifts slowly and the horse stands. It only gallops for a moment when a
+  test runs or a catch lands. Settings has an Animation switch if you want it completely still.
+- **The line under the headline** is how many decoys are armed, how many catches today, and seven
+  small bars: how often a decoy was read on each of the last seven days (today is the lit one).
 - **The card** under the headline is the last catch: the program that read the decoy and the chain of
   programs that launched it. Click it for details, a shareable image, or an evidence file.
 - **Run a test** releases a harmless fake thief so you can watch a catch happen.

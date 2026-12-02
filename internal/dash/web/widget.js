@@ -123,12 +123,36 @@
     switch (m) {
       case 'caught':
         return s.last && s.last.simulated ? { h: 'Caught the test thief.', c: 'A drill. Nothing was taken.' } : { h: 'Caught.', c: facts };
-      case 'alert': return { h: 'Something took the bait.', c: facts };
+      case 'alert': return { h: 'Something took the bait.', c: facts, stats: true };
       case 'degraded': return { h: 'Limited protection.', c: 'Paddock can’t name programs yet', title: s.degraded_reason || s.degraded_hint };
       case 'off':
         return s.paused ? { h: 'Paused.', c: count(s.decoys, 'decoy', 'decoys') + ' planted · not watching' } : { h: 'Not guarding.', c: 'Nothing is planted yet' };
     }
-    return { h: 'All quiet.', c: facts };
+    return { h: 'All quiet.', c: facts, stats: true };
+  }
+
+  // the stats line: two numbers and a week of activity as seven bars
+  function renderStats(show) {
+    var s = st, box = $('stats');
+    box.hidden = !show; $('fact').hidden = !!show;
+    if (!show || !s) return;
+    $('st-decoys').textContent = s.decoys;
+    $('st-decoys-l').textContent = s.decoys === 1 ? 'decoy armed' : 'decoys armed';
+    $('st-catches').textContent = s.catches_today;
+    $('st-catches-l').textContent = s.catches_today === 1 ? 'catch today' : 'catches today';
+    var days = s.activity || [], spark = $('spark'), max = 1, total = 0, i;
+    for (i = 0; i < days.length; i++) { if (days[i] > max) max = days[i]; total += days[i]; }
+    while (spark.children.length > days.length) spark.removeChild(spark.lastChild);
+    while (spark.children.length < days.length) spark.appendChild(el('i'));
+    for (i = 0; i < days.length; i++) {
+      var bar = spark.children[i], n = days[i];
+      bar.style.height = (n ? Math.max(4, Math.round(14 * n / max)) : 2) + 'px';
+      bar.className = (n ? 'on' : '') + (i === days.length - 1 ? ' today' : '');
+    }
+    var tip = total ? count(total, 'decoy read', 'decoy reads') + ' in the last 7 days, tests and quiet reads included (' + days[days.length - 1] + ' today)'
+      : 'No decoy has been read in the last 7 days';
+    spark.title = tip; spark.setAttribute('aria-label', tip);
+    spark.hidden = !days.length;
   }
 
   function needSetup() { return !!st && !st.guard; }
@@ -149,6 +173,7 @@
     fact.textContent = w.c;
     fact.title = w.title || '';
     fact.classList.toggle('warn', !!w.warn);
+    renderStats(!!w.stats && live && !testing && !firstCatch && !fixing);
 
     // title-strip indicator: one dot and one word
     var cls = 'dot', label, tip;
