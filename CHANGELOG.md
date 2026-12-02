@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.3] - 2026-12-02
+
+### Fixed
+- **The activity bars were all but invisible.** A day with no decoy reads was drawn as a faint 2-pixel dot,
+  so on a quiet machine the graph was a row of specks. A quiet day is now a short, clearly visible bar, any
+  activity stands well above it, and today's bar is always lit.
+
 ## [0.2.2] - 2026-12-02
 
 ### Changed

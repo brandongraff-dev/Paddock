@@ -146,7 +146,8 @@
     while (spark.children.length < days.length) spark.appendChild(el('i'));
     for (i = 0; i < days.length; i++) {
       var bar = spark.children[i], n = days[i];
-      bar.style.height = (n ? Math.max(4, Math.round(14 * n / max)) : 2) + 'px';
+      // a quiet day is a short bar, any activity stands clearly above it, the busiest day is full height
+      bar.style.height = (n ? Math.max(8, Math.round(14 * n / max)) : 4) + 'px';
       bar.className = (n ? 'on' : '') + (i === days.length - 1 ? ' today' : '');
     }
     var tip = total ? count(total, 'decoy read', 'decoy reads') + ' in the last 7 days, tests and quiet reads included (' + days[days.length - 1] + ' today)'
