@@ -61,8 +61,9 @@ does and asks for permission when you press **Set up Paddock**.
 
 ## The widget
 
-- **The picture** is the paddock at night: the horse standing by its fence under an aurora. A cool
-  green-blue sky is quiet. An ember sky means something took the bait. Grey means limited or paused.
+- **The picture** is the paddock at night: the horse standing by its fence under ribbons of aurora. A
+  warm amber sky is quiet. A hot red, brighter sky means something took the bait. Grey means limited,
+  dim means paused.
 - **It stays calm.** The sky drifts slowly and the horse stands. It only gallops for a moment when a
   test runs or a catch lands. Settings has an Animation switch if you want it completely still.
 - **The line under the headline** is how many decoys are armed, how many catches today, and seven

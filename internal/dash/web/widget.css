@@ -1,6 +1,6 @@
 /* ==========================================================================
    Paddock widget: design system
-   Calm, quiet, premium. The art (the paddock at night: an aurora of dots,
+   Calm, quiet, premium. The art (the paddock at night: ribbons of aurora,
    hills, a fence and the horse, drawn by /widget/art.js) is the only
    illustration; everything else is type, hairlines and one accent.
 
@@ -152,9 +152,10 @@ symbol .fill { fill: currentColor; stroke: none; }
 .stats { margin-top: 4px; height: 14px; display: flex; align-items: flex-end; gap: 14px; font-size: 11px; line-height: 14px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stats b { font-weight: 600; color: var(--text); }
 .spark { margin-left: auto; height: 14px; display: inline-flex; align-items: flex-end; gap: 2px; }
-.spark i { display: block; width: 3px; min-height: 2px; border-radius: 1px; background: var(--fill-3); transition: height .3s var(--ease), background .3s var(--ease); }
-.spark i.on { background: var(--text-3); }
-.spark i.today { background: var(--accent); }
+/* a quiet day is still a bar (short, dim): the row must read as a graph on a machine where nothing has happened */
+.spark i { display: block; width: 3px; min-height: 4px; border-radius: 1px; background: var(--text-3); opacity: .55; transition: height .3s var(--ease), background .3s var(--ease), opacity .3s var(--ease); }
+.spark i.on { background: var(--text-2); opacity: 1; }
+.spark i.today { background: var(--accent); opacity: 1; }
 body[data-mood=alert] .spark i.today { background: var(--ember); }
 
 /* ---- cards: the last catch, and the nudge to full protection ---- */

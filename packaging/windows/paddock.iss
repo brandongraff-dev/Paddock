@@ -5,7 +5,7 @@
 ; Pass /DSourceGuiExe=C:\path\paddockw.exe to also ship the windowed build (no console window);
 ; the Start menu shortcut and the background tasks then use it.
 #ifndef AppVersion
-  #define AppVersion "0.2.2-dev"
+  #define AppVersion "0.2.3-dev"
 #endif
 #ifndef SourceExe
   #define SourceExe "..\..\dist\paddock.exe"

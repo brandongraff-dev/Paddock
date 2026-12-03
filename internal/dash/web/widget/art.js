@@ -1,10 +1,10 @@
 /* Paddock widget art: the paddock at night.
-   An aurora of dots flows slowly over two hills; in front, a post-and-rail
+   Ribbons of aurora drift slowly over two hills; in front, a post-and-rail
    fence and the horse standing in its paddock, with a second horse further
    off. It is the only illustration in the widget, and moods are changes of
    this one picture: PaddockArt.create(canvas).set(mood) / .run(on) / .flare().
-     calm      a cool green-blue aurora
-     alert     the same sky gone ember: something took the bait
+     calm      a warm amber-and-rose aurora: the everyday sky
+     alert     the same sky gone hot red and brighter: something took the bait
      degraded  the sky in grey: Paddock is half-blind
      off       dim and still
    The horse is Muybridge's 1878 gallop (public domain), thresholded to
@@ -43,8 +43,6 @@
     return out;
   });
 
-  var BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
-    3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
   function hash(x, y) {
     var h = (x * 374761393 + y * 668265263) | 0;
     h = Math.imul(h ^ (h >>> 13), 1274126177);
@@ -61,21 +59,23 @@
   }
 
   // The aurora's colours, from its bright lower edge (0) up into the rays (1).
-  // "cool" is a quiet night; "warm" is the same sky when something took the bait.
+  // "quiet" is the everyday sky: warm amber into rose. "alarm" is the same sky
+  // when something took the bait: hotter, redder, brighter.
   var RAMPS = {
     dark: {
-      cool: [[0, 150, 246, 206], [.16, 70, 214, 170], [.42, 38, 150, 160], [.7, 40, 96, 150], [1, 44, 60, 118]],
-      warm: [[0, 255, 222, 170], [.16, 244, 150, 96], [.42, 222, 92, 70], [.7, 150, 52, 62], [1, 92, 40, 70]]
+      quiet: [[0, 255, 222, 170], [.16, 244, 150, 96], [.42, 222, 92, 70], [.7, 150, 52, 62], [1, 92, 40, 70]],
+      alarm: [[0, 255, 240, 214], [.16, 255, 112, 72], [.42, 240, 44, 44], [.7, 176, 18, 48], [1, 112, 18, 58]]
     },
     light: {
-      cool: [[0, 40, 150, 128], [.16, 46, 140, 138], [.42, 60, 128, 156], [.7, 96, 136, 176], [1, 150, 170, 200]],
-      warm: [[0, 216, 104, 60], [.16, 208, 96, 66], [.42, 196, 96, 84], [.7, 190, 124, 120], [1, 200, 160, 160]]
+      quiet: [[0, 216, 104, 60], [.16, 208, 96, 66], [.42, 196, 96, 84], [.7, 190, 124, 120], [1, 200, 160, 160]],
+      alarm: [[0, 214, 52, 36], [.16, 208, 40, 40], [.42, 196, 36, 52], [.7, 190, 80, 96], [1, 204, 140, 150]]
     }
   };
-  // Everything that is not aurora: land, fence and horses, per theme.
+  // Everything that is not aurora, per theme: the two hills (top and foot of
+  // each), the ink of fence and horses, the stars, and the night behind it all.
   var LAND = {
-    dark: { far: [12, 24, 32], near: [9, 15, 21], ink: [3, 6, 9], star: [226, 232, 236] },
-    light: { far: [216, 224, 231], near: [226, 232, 237], ink: [52, 60, 70], star: [120, 136, 150] }
+    dark: { farTop: [15, 28, 40], farFoot: [9, 16, 24], near: [7, 13, 19], ink: [3, 6, 9], star: [226, 232, 236], night: [10, 22, 38] },
+    light: { farTop: [206, 216, 226], farFoot: [226, 232, 238], near: [214, 223, 231], ink: [52, 60, 70], star: [120, 136, 150], night: null }
   };
   function buildLUT(R) {
     var t = new Uint8Array(256 * 3), k = 1;
@@ -89,18 +89,24 @@
   }
 
   // What each mood does to the one picture.
-  //   heat  0 = cool aurora, 1 = ember      sat   colour (0 = grey: limited)
+  //   heat  0 = the quiet sky, 1 = alarm    sat   colour (0 = grey: limited)
   //   gain  how bright the sky is           flow  how fast the aurora moves (0 = still)
   var MOODS = {
     calm: { heat: 0, sat: 1, gain: 1, flow: 1 },
-    alert: { heat: 1, sat: 1, gain: 1.05, flow: 1.5 },
-    degraded: { heat: 0, sat: .12, gain: .8, flow: .7 },
-    off: { heat: 0, sat: .1, gain: .3, flow: 0 }
+    alert: { heat: 1, sat: 1, gain: 1.3, flow: 1.5 },
+    degraded: { heat: 0, sat: .1, gain: .8, flow: .7 },
+    off: { heat: 0, sat: .08, gain: .3, flow: 0 }
   };
   var GALLOP_FPS = 12;   // plates per second while running: the pace of a gallop, shown in clean frames
-  // How restless the picture is (test hook: window.PaddockArtTune).
-  //   flow     aurora speed          shimmer  how strongly its curtains brighten and fade
-  var TUNE = { flow: 1, shimmer: 1 };
+  // The three ribbons of the aurora, front to back: where each hangs (as a
+  // share of the picture's height), how far it sways, and how strong it is.
+  var RIBBONS = [
+    { base: 0.42, sway: 0.075, strength: 1, tail: 0.03 },   // the front one has a crisp lower edge
+    { base: 0.31, sway: 0.05, strength: 0.5, tail: 0.09 },
+    { base: 0.48, sway: 0.04, strength: 0.4, tail: 0.09 }
+  ];
+  // Test hook (window.PaddockArtTune): flow scales the aurora's speed.
+  var TUNE = { flow: 1 };
   if (window.PaddockArtTune) for (var tk in window.PaddockArtTune) TUNE[tk] = window.PaddockArtTune[tk];
 
   function create(canvas) {
@@ -117,8 +123,6 @@
     var standW = 1;                      // how much of the horse is the standing plate (it dissolves in and out)
     var runOn = false, strideUntil = 0, flareT = -1;
     var raf = 0, last = 0, live = false, visible = true;
-    var CELL = 4, GAP = 1;               // the sky is a grid of dots
-    var small = null, smallCtx = null, img = null, THR = null, dots = null;
     var farY = null, nearY = null;       // the two ridgelines, per CSS pixel column
     var horse = null;                    // { fill: [canvas per plate], rim: [...] } at device resolution
     var hw = 1, hh = 1, hx = 0, hy = 0;  // the horse's plate box (CSS px)
@@ -129,7 +133,7 @@
     function readTheme() {
       var cs = getComputedStyle(document.documentElement);
       mode = cs.getPropertyValue('--art-mode').trim() === 'light' ? 'light' : 'dark';
-      luts = { cool: buildLUT(RAMPS[mode].cool), warm: buildLUT(RAMPS[mode].warm) };
+      luts = { quiet: buildLUT(RAMPS[mode].quiet), alarm: buildLUT(RAMPS[mode].alarm) };
       land = LAND[mode];
       horse = null;
     }
@@ -150,18 +154,10 @@
         farY[x] = ridge(x, 0.565, 0.032, 0.9, 0.5, 0.014, 2.3, 1.7);
         nearY[x] = ridge(x, 0.655, 0.022, 1.25, 2.6, 0.009, 3.1, 0.4);
       }
-      var cols = Math.ceil(w / CELL), rows = Math.ceil(h / CELL);
-      small = document.createElement('canvas'); small.width = cols; small.height = rows;
-      smallCtx = small.getContext('2d');
-      img = smallCtx.createImageData(cols, rows);
-      THR = new Float32Array(cols * rows);
-      for (var j = 0; j < rows; j++) for (var i = 0; i < cols; i++) THR[j * cols + i] = (BAYER[(j & 7) * 8 + (i & 7)] / 64) * 0.6 + hash(i, j) * 0.4;
-      dots = document.createElement('canvas'); dots.width = canvas.width; dots.height = canvas.height;
-      // a handful of stars, in the sky only
+      // a handful of stars, in the upper sky
       STARS = [];
-      for (var s = 0; s < 26; s++) {
-        var sx = Math.floor(hash(s + 1, 91) * cols), sy = Math.floor(hash(s + 7, 53) * rows * 0.5);
-        STARS.push({ i: sx, j: sy, b: 0.35 + hash(s, 17) * 0.6, p: hash(s, 29) * TAU, f: 0.25 + hash(s, 31) * 0.5 });
+      for (var s = 0; s < 30; s++) {
+        STARS.push({ x: hash(s + 1, 91) * w, y: hash(s + 7, 53) * h * 0.52, b: 0.35 + hash(s, 17) * 0.6, p: hash(s, 29) * TAU, f: 0.25 + hash(s, 31) * 0.5 });
       }
       // the horse: as tall as about a quarter of the picture, standing right of centre in the paddock
       hh = Math.max(30, h * 0.27); hw = hh * COLS / (ROWS * 1.61);
@@ -172,118 +168,101 @@
     }
     function nearAt(x) { return nearY[Math.max(0, Math.min(nearY.length - 1, Math.round(x)))]; }
     function farAt(x) { return farY[Math.max(0, Math.min(farY.length - 1, Math.round(x)))]; }
-
-    // ---- the sky: an aurora of dots, a few stars, and its glow on the grass ----
-    function paintDots(time, flare) {
-      var cols = small.width, rows = small.height, px = img.data;
-      px.fill(0);
-      var heat = Math.max(cur.heat, flare), sat = cur.sat, gain = cur.gain * (1 + 0.55 * flare);
-      var cool = luts.cool, warm = luts.warm, t = time * 0.001;
-      var lightMode = mode === 'light';
-      var i, j, o, r, g, b, a, li;
-      for (i = 0; i < cols; i++) {
-        var x = (i + 0.5) / cols, xp = (i + 0.5) * CELL;
-        // where this column's curtain hangs, and how bright it is: slow, broad, all of a piece
-        var edge = 0.36 + 0.07 * Math.sin(x * 4.2 + t * 0.11) + 0.05 * (vnoise(x * 2.6 + t * 0.045, 1.7) - 0.5) * 2;
-        var fold = vnoise(x * 7 - t * 0.085, 5.3), ray = vnoise(x * 21 + t * 0.06, 9.1);
-        var curtain = 0.5 + TUNE.shimmer * (0.34 * (fold - 0.5) * 2 + 0.3 * (ray - 0.5) * 2);
-        var top = farAt(xp) / h, bottom = nearAt(xp) / h;
-        for (j = 0; j < rows; j++) {
-          var y = (j + 0.5) / rows;
-          o = (j * cols + i) * 4;
-          if (y < top) {
-            // sharp lower edge, long soft rays above it
-            var d = (y - edge), v = d > 0 ? Math.exp(-(d * d) / 0.0036) : Math.exp(-(d * d) / 0.05);
-            var haze = 0.1 * Math.exp(-((y - 0.3) * (y - 0.3)) / 0.09);            // a faint wash over the whole sky
-            var lit = (v * curtain + haze) * gain * 1.25 - THR[j * cols + i] * 0.34;
-            if (lit <= 0.03) continue;
-            var up = d > 0 ? 0 : Math.min(1, -d / 0.34);                              // 0 at the edge, 1 high in the rays
-            li = ((up * 255) | 0) * 3;
-            r = cool[li] + (warm[li] - cool[li]) * heat; g = cool[li + 1] + (warm[li + 1] - cool[li + 1]) * heat; b = cool[li + 2] + (warm[li + 2] - cool[li + 2]) * heat;
-            a = Math.min(1, lit * (lightMode ? 1.5 : 1.25));
-          } else if (y > bottom + 0.012) {
-            // the pasture: the sky's colour, dim, thinning toward the viewer
-            var depth = (y - bottom) / 0.36;
-            var lit2 = (0.62 + 0.38 * curtain) * gain * (1 - depth * 0.8) * 0.95 - THR[j * cols + i] * 0.4;
-            if (lit2 <= 0.03) continue;
-            li = 84 * 3;
-            r = cool[li] + (warm[li] - cool[li]) * heat; g = cool[li + 1] + (warm[li + 1] - cool[li + 1]) * heat; b = cool[li + 2] + (warm[li + 2] - cool[li + 2]) * heat;
-            a = Math.min(1, lit2 * (lightMode ? 0.9 : 0.62));
-          } else continue;
-          if (sat < 1) { var gy = 0.3 * r + 0.59 * g + 0.11 * b; r = gy + (r - gy) * sat; g = gy + (g - gy) * sat; b = gy + (b - gy) * sat; }
-          px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = a * 255;
-        }
-      }
-      // stars show where the aurora is thin
-      for (var s = 0; s < STARS.length; s++) {
-        var st = STARS[s];
-        if (st.i >= cols || st.j >= rows) continue;
-        o = (st.j * cols + st.i) * 4;
-        var tw = st.b * (0.78 + 0.22 * Math.sin(t * st.f + st.p)) * (0.35 + 0.65 * Math.min(1, cur.gain));
-        var under = px[o + 3] / 255;
-        if (under > 0.55) continue;
-        px[o] = land.star[0]; px[o + 1] = land.star[1]; px[o + 2] = land.star[2]; px[o + 3] = Math.max(px[o + 3], tw * 255 * (lightMode ? 0.5 : 0.9));
-      }
-      smallCtx.putImageData(img, 0, 0);
-      var g2 = dots.getContext('2d');
-      g2.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g2.clearRect(0, 0, w, h);
-      g2.imageSmoothingEnabled = false;
-      g2.drawImage(small, 0, 0, cols * CELL, rows * CELL);
-      g2.globalCompositeOperation = 'destination-out'; // carve the gaps between the dots
-      for (i = 1; i <= cols; i++) g2.fillRect(i * CELL - GAP, 0, GAP, rows * CELL);
-      for (j = 1; j <= rows; j++) g2.fillRect(0, j * CELL - GAP, cols * CELL, GAP);
-      g2.globalCompositeOperation = 'source-over';
+    function ridgePath(arr) {
+      var n = Math.ceil(w); ctx.beginPath(); ctx.moveTo(0, arr[0]);
+      for (var x = 1; x <= n; x++) ctx.lineTo(x, arr[x]);
+      return n;
     }
 
-    // the colour the aurora is casting right now, for rims and the fence
-    function glow(alpha, flare) {
-      var heat = Math.max(cur.heat, flare), li = 60 * 3, c = luts.cool, wv = luts.warm;
+    // ---- colour ----
+    // the aurora's colour at height u (0 its lower edge, 1 high in the rays), in the current mood
+    function col(u, heat, a) {
+      var li = ((Math.max(0, Math.min(1, u)) * 255) | 0) * 3, c = luts.quiet, wv = luts.alarm;
       var r = c[li] + (wv[li] - c[li]) * heat, g = c[li + 1] + (wv[li + 1] - c[li + 1]) * heat, b = c[li + 2] + (wv[li + 2] - c[li + 2]) * heat;
-      var gy = 0.3 * r + 0.59 * g + 0.11 * b, s = cur.sat;
-      r = gy + (r - gy) * s; g = gy + (g - gy) * s; b = gy + (b - gy) * s;
-      return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + (alpha * Math.min(1, cur.gain)).toFixed(3) + ')';
+      var gy = 0.3 * r + 0.59 * g + 0.11 * b, s = cur.sat; r = gy + (r - gy) * s; g = gy + (g - gy) * s; b = gy + (b - gy) * s;
+      return 'rgba(' + (r | 0) + ',' + (g | 0) + ',' + (b | 0) + ',' + Math.max(0, Math.min(1, a)).toFixed(3) + ')';
     }
+    // the light the aurora is casting right now, for rims, mist and the fence
+    function glow(alpha, flare) { return col(0.24, Math.max(cur.heat, flare), alpha * Math.min(1, cur.gain)); }
     function rgb(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + (a == null ? 1 : a) + ')'; }
 
-    // ---- hills, fence ----
+    // ---- the sky: night, stars, and three ribbons of light ----
+    function paintSky(time, flare) {
+      var t = time * 0.001, heat = Math.max(cur.heat, flare), gain = cur.gain * (1 + 0.5 * flare), light = mode === 'light';
+      if (land.night) {
+        var sky = ctx.createLinearGradient(0, h * 0.1, 0, h * 0.62);
+        sky.addColorStop(0, rgb(land.night, 0)); sky.addColorStop(1, rgb(land.night, (0.85 * Math.min(1, gain)).toFixed(2)));
+        ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.7);
+      }
+      for (var s = 0; s < STARS.length; s++) {
+        var st = STARS[s];
+        if (st.y > farAt(st.x) - 4) continue;
+        var a = st.b * (0.75 + 0.25 * Math.sin(t * st.f + st.p)) * (light ? 0.5 : 0.9) * Math.min(1, cur.gain + 0.2);
+        ctx.fillStyle = rgb(land.star, a.toFixed(3));
+        ctx.beginPath(); ctx.arc(st.x, st.y, 0.5 + st.b * 0.7, 0, TAU); ctx.fill();
+      }
+      // Each ribbon is drawn as thin upright strips: bright along its lower
+      // edge, fading up into rays. Light adds to light where ribbons cross.
+      ctx.globalCompositeOperation = light ? 'source-over' : 'lighter';
+      for (var rb = 0; rb < RIBBONS.length; rb++) {
+        var R = RIBBONS[rb], tail = h * R.tail;
+        for (var x = 0; x < w; x += 2) {
+          var u = x / w;
+          var ye = h * (R.base + R.sway * Math.sin(u * (4.4 + rb * 1.3) + t * (0.1 + rb * 0.03) + rb * 2.1) + 0.035 * (vnoise(u * 3 + t * 0.04, rb * 5.1) - 0.5) * 2);
+          var fold = vnoise(u * 5 - t * 0.06, rb * 3.7 + 0.4), ray = vnoise(u * 46 + t * 0.035, rb * 9.3 + 1);
+          var inten = R.strength * gain * (0.22 + 0.78 * fold) * (0.5 + 0.5 * ray) * (light ? 1.3 : 1);
+          var up = h * (0.08 + 0.24 * fold * (0.55 + 0.45 * ray)), k = up / (up + tail);
+          var g = ctx.createLinearGradient(0, ye - up, 0, ye + tail);
+          g.addColorStop(0, col(1, heat, 0));
+          g.addColorStop(0.5 * k, col(0.62, heat, 0.14 * inten));
+          g.addColorStop(0.88 * k, col(0.16, heat, (rb ? 0.34 : 0.46) * inten));
+          g.addColorStop(k, col(rb ? 0.1 : 0, heat, (rb ? 0.4 : 0.6) * inten));
+          g.addColorStop(1, col(0, heat, 0));
+          ctx.fillStyle = g; ctx.fillRect(x, ye - up, 2, up + tail);
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // ---- hills, mist, fence ----
     function drawLand(flare) {
-      var x, n = Math.ceil(w);
-      // the far hill: a dark band between the two ridgelines, its crest catching the light
-      ctx.beginPath(); ctx.moveTo(0, farY[0]);
-      for (x = 1; x <= n; x++) ctx.lineTo(x, farY[x]);
-      for (x = n; x >= 0; x--) ctx.lineTo(x, nearY[x] + 1);
-      ctx.closePath(); ctx.fillStyle = rgb(land.far); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(0, farY[0]);
-      for (x = 1; x <= n; x++) ctx.lineTo(x, farY[x]);
-      ctx.lineWidth = 1; ctx.strokeStyle = glow(0.34, flare); ctx.stroke();
-      // the near rise, where the paddock is
-      ctx.beginPath(); ctx.moveTo(0, nearY[0]);
-      for (x = 1; x <= n; x++) ctx.lineTo(x, nearY[x]);
-      ctx.lineWidth = 1.25; ctx.strokeStyle = glow(0.5, flare); ctx.stroke();
+      var n, light = mode === 'light';
+      // the far hill, with a mist of light lying in the valley behind the near rise
+      n = ridgePath(farY); ctx.lineTo(n, h); ctx.lineTo(0, h); ctx.closePath();
+      var fg = ctx.createLinearGradient(0, h * 0.53, 0, h * 0.7);
+      fg.addColorStop(0, rgb(land.farTop)); fg.addColorStop(1, rgb(land.farFoot));
+      ctx.fillStyle = fg; ctx.fill();
+      var mist = ctx.createLinearGradient(0, h * 0.58, 0, h * 0.68);
+      mist.addColorStop(0, glow(0, flare)); mist.addColorStop(1, glow(light ? 0.22 : 0.16, flare));
+      ctx.fillStyle = mist; ctx.fill();
+      ridgePath(farY); ctx.lineWidth = 1; ctx.strokeStyle = glow(0.28, flare); ctx.stroke();
+      // the near rise, where the paddock is: solid, melting away toward the bottom of the picture
+      n = ridgePath(nearY); ctx.lineTo(n, h); ctx.lineTo(0, h); ctx.closePath();
+      var ng = ctx.createLinearGradient(0, h * 0.63, 0, h * 0.95);
+      ng.addColorStop(0, rgb(land.near, 1)); ng.addColorStop(0.5, rgb(land.near, light ? 0.6 : 0.9)); ng.addColorStop(1, rgb(land.near, 0));
+      ctx.fillStyle = ng; ctx.fill();
+      var sheen = ctx.createLinearGradient(0, h * 0.64, 0, h * 0.8);
+      sheen.addColorStop(0, glow(light ? 0.16 : 0.13, flare)); sheen.addColorStop(1, glow(0, flare));
+      ctx.fillStyle = sheen; ctx.fill();
+      ridgePath(nearY); ctx.lineWidth = 1.25; ctx.strokeStyle = glow(0.55, flare); ctx.stroke();
 
       // post and rail, following the rise
-      var post = Math.max(7, h * 0.04), gap = Math.max(22, w / 13), off = h * 0.045;
-      ctx.strokeStyle = rgb(land.ink, mode === 'light' ? 0.75 : 1);
-      ctx.lineWidth = 1;
-      for (var k = 0; k < 2; k++) {
+      var x, post = Math.max(7, h * 0.042), gap = Math.max(22, w / 12), off = h * 0.045, pw = Math.max(2, Math.round(post * 0.2));
+      ctx.strokeStyle = rgb(land.ink, light ? 0.8 : 1); ctx.lineWidth = Math.max(1, post * 0.11);
+      for (var r = 0; r < 2; r++) {
         ctx.beginPath();
-        for (x = 0; x <= n; x += 4) { var y = nearAt(x) + off - post * (0.82 - 0.42 * k); if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        for (x = 0; x <= n; x += 4) { var y = nearAt(x) + off - post * (0.8 - 0.42 * r); if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
         ctx.stroke();
       }
-      ctx.fillStyle = rgb(land.ink, mode === 'light' ? 0.8 : 1);
-      for (x = gap * 0.35; x < w; x += gap) {
-        var base = nearAt(x) + off;
-        ctx.fillRect(Math.round(x) - 1, base - post, 2, post + 1);
-      }
-      // the rails catch a little of the sky
-      ctx.strokeStyle = glow(0.16, flare);
-      ctx.beginPath();
-      for (x = 0; x <= n; x += 4) { var y2 = nearAt(x) + off - post * 0.82 - 0.8; if (x) ctx.lineTo(x, y2); else ctx.moveTo(x, y2); }
+      ctx.fillStyle = rgb(land.ink, light ? 0.85 : 1);
+      for (x = gap * 0.4; x < w; x += gap) ctx.fillRect(Math.round(x) - pw / 2, nearAt(x) + off - post, pw, post + 1);
+      // the top rail catches a little of the sky
+      ctx.strokeStyle = glow(0.22, flare); ctx.lineWidth = 1; ctx.beginPath();
+      for (x = 0; x <= n; x += 4) { var y2 = nearAt(x) + off - post * 0.8 - 1; if (x) ctx.lineTo(x, y2); else ctx.moveTo(x, y2); }
       ctx.stroke();
     }
 
-    // ---- the horse ----
+    // ---- the horses ----
     // The plates are one-bit and 132 cells wide. Blurred and re-thresholded
     // they become a clean silhouette at any size; "rim" is the part of its
     // outline that faces the sky, drawn in the aurora's colour.
@@ -337,8 +316,8 @@
       if (!horse) buildHorse();
       ctx.imageSmoothingEnabled = true;
       // a second horse, further off by the fence, facing the other way
-      var s = 0.56, fx = w * 0.2, fy = nearAt(fx) + h * 0.052;
       // (solid, like the near one: a see-through horse reads as a ghost, not as distance)
+      var s = 0.56, fx = w * 0.2, fy = nearAt(fx) + h * 0.052;
       stamp(STAND, 1, fx - hw * s * (1 - 84 / COLS), fy - hh * s * (45.6 / ROWS), hw * s, hh * s, flare, true);
       // the horse: standing, or a gallop frame, or (briefly) one dissolving into the other
       stamp(plate, 1 - standW, hx, hy, hw, hh, flare, false);
@@ -355,8 +334,7 @@
         if (e > 1.4) flareT = -1;
         else fl = (e < 0.2 ? e / 0.2 : Math.pow(Math.max(0, 1 - (e - 0.2) / 1.2), 2)) * 0.9;
       }
-      paintDots(skyT, fl);
-      ctx.drawImage(dots, 0, 0, w, h);
+      paintSky(skyT, fl);
       drawLand(fl);
       drawHorses(fl);
     }
@@ -424,7 +402,7 @@
       set: function (mood) { tgt = MOODS[mood] || MOODS.calm; kick(); },
       // the horse gallops while something is in flight (a test thief on the loose)
       run: function (on) { runOn = !!on; kick(); },
-      // a catch: the sky flares ember and the horse takes two strides, then stands
+      // a catch: the sky flares to alarm and the horse takes two strides, then stands
       flare: function () {
         if (isStatic()) return;
         flareT = performance.now(); strideUntil = flareT + 2 * NG / GALLOP_FPS * 1000;
