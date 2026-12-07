@@ -90,7 +90,7 @@ jobs:
           awk -v h="## [$v]" 'index($0,h)==1{p=1;next} /^## \[/{p=0} p' CHANGELOG.md > release-notes.md
           test -s release-notes.md || { echo "no CHANGELOG.md section for $v"; exit 1; }
           cat release-notes.md
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
